@@ -6,6 +6,7 @@
 - `cmd/main.go` - CLI application entry point
 - `config/config.go` - Configuration parsing and validation
 - `go.mod` - Go module definition
+- `.vscode/launch.json` - VSCode launch configuration
 
 *Design Patterns*: Not applicable at this stage.
 
@@ -18,7 +19,11 @@
 6. Source URL validation
 
 *Component Architecture*:
-- **Configuration Module**: Loads and parses [`configuration.toml`](configuration.toml.example)
+- **Configuration Module**: Loads and parses [`configuration.toml`](configuration.toml.example) with sections:
+  - `[llm]`: LLM model, base URL, and API key
+  - `[search_engine]`: Tavily API key for web search
+  - `[research]`: Research topic, iterations, concurrent researchers, and directories
+- **CLI Module**: Command-line interface using Viper v2 with comprehensive flag support
 - **Web Search Tool**: Integrates with Tavily API for web searches
 - **Page Scraper Tool**: Uses Playwright for web page scraping
 - **File Manager Tool**: Manages research directories and file operations
