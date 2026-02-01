@@ -1,0 +1,16 @@
+[general]
+MODEL=glm-4.7
+BASE_URL=https://chat-ai.academiccloud.de/v1
+API_KEY=<your-llm-key-here>
+TAVILY_API_KEY=<your-tavily-key-here>
+
+[research]
+TOPIC = """
+Write a paper to discuss the influence of AI interaction on interpersonal
+relations, considering AI's potential to fundamentally change how and why
+individuals relate to each other.
+"""
+MAX_RESEARCHER_ITERATIONS=15
+MAX_CONCURRENT_RESEARCHERS=3
+RESULTS_DIRECTORY=./results
+RESULT_DIRECTORY=ai_influence
