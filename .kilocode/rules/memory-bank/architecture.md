@@ -1,0 +1,32 @@
+# Architecture
+
+*System Overview*: DeepResearchTerminal is a terminal-based deep research agent that orchestrates multiple tools to perform automated research. The system reads configuration from [`configuration.toml`](configuration.toml.example) and executes a research workflow using AI-powered tools.
+
+*Source Code Paths*: No source directories exist yet. Future code will likely reside in a `src/` directory.
+
+*Design Patterns*: Not applicable at this stage.
+
+*Critical Implementation Paths*:
+1. Configuration loading from TOML file
+2. Web search integration via Tavily API
+3. Page scraping using Playwright
+4. Content cleaning pipeline with iterative review
+5. RAG generation from cleaned content
+6. Source URL validation
+
+*Component Architecture*:
+- **Configuration Module**: Loads and parses [`configuration.toml`](configuration.toml.example)
+- **Web Search Tool**: Integrates with Tavily API for web searches
+- **Page Scraper Tool**: Uses Playwright for web page scraping
+- **File Manager Tool**: Manages research directories and file operations
+- **Markdown Rendering Tool**: Converts content to markdown format
+- **Content Cleaner**: Iterative cleaning with diff review and linting
+- **RAG Builder**: Generates retrieval-augmented generation content
+- **URL Validator**: Tests and validates source URLs
+
+*Research Workflow*:
+```
+Configuration → Web Search → Page Scraping → Raw Content → 
+Content Cleaning (iterative) → Clean Content → RAG Building → URL Testing
+```
+
