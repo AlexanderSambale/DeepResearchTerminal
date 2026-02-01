@@ -2,7 +2,10 @@
 
 *System Overview*: DeepResearchTerminal is a terminal-based deep research agent that orchestrates multiple tools to perform automated research. The system reads configuration from [`configuration.toml`](configuration.toml.example) and executes a research workflow using AI-powered tools.
 
-*Source Code Paths*: No source directories exist yet. Future code will likely reside in a `src/` directory.
+*Source Code Paths*: 
+- `cmd/main.go` - CLI application entry point
+- `config/config.go` - Configuration parsing and validation
+- `go.mod` - Go module definition
 
 *Design Patterns*: Not applicable at this stage.
 
