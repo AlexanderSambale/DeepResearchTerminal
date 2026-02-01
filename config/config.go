@@ -2,63 +2,84 @@ package config
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
-	"github.com/pelletier/go-toml/v2"
+	"github.com/spf13/viper"
 )
 
-// GeneralConfig holds the general configuration settings
-type GeneralConfig struct {
-	Model         string `toml:"MODEL"`
-	BaseURL       string `toml:"BASE_URL"`
-	APIKey        string `toml:"API_KEY"`
-	TavilyAPIKey  string `toml:"TAVILY_API_KEY"`
+// LLMConfig holds the LLM-specific configuration settings
+type LLMConfig struct {
+	Model   string
+	BaseURL string
+	APIKey  string
+}
+
+// SearchEngineConfig holds the search engine configuration settings
+type SearchEngineConfig struct {
+	TavilyAPIKey string
 }
 
 // ResearchConfig holds the research-specific configuration settings
 type ResearchConfig struct {
-	Topic                   string `toml:"TOPIC"`
-	MaxResearcherIterations int    `toml:"MAX_RESEARCHER_ITERATIONS"`
-	MaxConcurrentResearchers int   `toml:"MAX_CONCURRENT_RESEARCHERS"`
-	ResultsDirectory        string `toml:"RESULTS_DIRECTORY"`
-	ResultDirectory         string `toml:"RESULT_DIRECTORY"`
+	Topic                   string
+	MaxResearcherIterations int
+	MaxConcurrentResearchers int
+	ResultsDirectory        string
+	ResultDirectory         string
 }
 
 // Config is the top-level configuration structure
 type Config struct {
-	General  GeneralConfig  `toml:"general"`
-	Research ResearchConfig `toml:"research"`
+	LLM          LLMConfig
+	SearchEngine SearchEngineConfig
+	Research     ResearchConfig
 }
 
-// LoadConfig reads and parses the configuration file from the given path
+// LoadConfig reads and parses the configuration file from the given path using Viper
 func LoadConfig(filePath string) (*Config, error) {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
+	v := viper.New()
+	v.SetConfigFile(filePath)
+	
+	if err := v.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
 
-	var config Config
-	if err := toml.Unmarshal(data, &config); err != nil {
-		return nil, fmt.Errorf("failed to parse config file: %w", err)
+	config := &Config{
+		LLM: LLMConfig{
+			Model:   v.GetString("llm.MODEL"),
+			BaseURL: v.GetString("llm.BASE_URL"),
+			APIKey:  v.GetString("llm.API_KEY"),
+		},
+		SearchEngine: SearchEngineConfig{
+			TavilyAPIKey: v.GetString("search_engine.TAVILY_API_KEY"),
+		},
+		Research: ResearchConfig{
+			Topic:                   v.GetString("research.TOPIC"),
+			MaxResearcherIterations: v.GetInt("research.MAX_RESEARCHER_ITERATIONS"),
+			MaxConcurrentResearchers: v.GetInt("research.MAX_CONCURRENT_RESEARCHERS"),
+			ResultsDirectory:        v.GetString("research.RESULTS_DIRECTORY"),
+			ResultDirectory:         v.GetString("research.RESULT_DIRECTORY"),
+		},
 	}
 
-	return &config, nil
+	return config, nil
 }
 
 // Validate checks if the configuration has all required fields with valid values
 func (c *Config) Validate() error {
-	// Validate General config
-	if c.General.Model == "" {
-		return fmt.Errorf("MODEL is required in general configuration")
+	// Validate LLM config
+	if c.LLM.Model == "" {
+		return fmt.Errorf("MODEL is required in llm configuration")
 	}
-	if c.General.BaseURL == "" {
-		return fmt.Errorf("BASE_URL is required in general configuration")
+	if c.LLM.BaseURL == "" {
+		return fmt.Errorf("BASE_URL is required in llm configuration")
 	}
-	if c.General.APIKey == "" || strings.Contains(c.General.APIKey, "<your-") {
+	if c.LLM.APIKey == "" || strings.Contains(c.LLM.APIKey, "<your-") {
 		return fmt.Errorf("API_KEY is required and must be set (not a placeholder)")
 	}
-	if c.General.TavilyAPIKey == "" || strings.Contains(c.General.TavilyAPIKey, "<your-") {
+	
+	// Validate SearchEngine config
+	if c.SearchEngine.TavilyAPIKey == "" || strings.Contains(c.SearchEngine.TavilyAPIKey, "<your-") {
 		return fmt.Errorf("TAVILY_API_KEY is required and must be set (not a placeholder)")
 	}
 
@@ -86,10 +107,11 @@ func (c *Config) Validate() error {
 func (c *Config) String() string {
 	return fmt.Sprintf(
 		"Configuration:\n"+
-			"  General:\n"+
+			"  LLM:\n"+
 			"    Model: %s\n"+
 			"    Base URL: %s\n"+
 			"    API Key: %s\n"+
+			"  Search Engine:\n"+
 			"    Tavily API Key: %s\n"+
 			"  Research:\n"+
 			"    Topic: %s\n"+
@@ -97,10 +119,10 @@ func (c *Config) String() string {
 			"    Max Concurrent Researchers: %d\n"+
 			"    Results Directory: %s\n"+
 			"    Result Directory: %s\n",
-		c.General.Model,
-		c.General.BaseURL,
-		maskAPIKey(c.General.APIKey),
-		maskAPIKey(c.General.TavilyAPIKey),
+		c.LLM.Model,
+		c.LLM.BaseURL,
+		maskAPIKey(c.LLM.APIKey),
+		maskAPIKey(c.SearchEngine.TavilyAPIKey),
 		c.Research.Topic,
 		c.Research.MaxResearcherIterations,
 		c.Research.MaxConcurrentResearchers,
