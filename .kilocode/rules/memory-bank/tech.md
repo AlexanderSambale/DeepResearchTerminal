@@ -28,6 +28,7 @@
 
 *Tool usage patterns*:
 - Tavily API provides both web search and page scraping with markdown conversion
+- Go's native http package used for Tavily API calls with proper timeout and context support
 - Playwright will be used for custom page scraping implementation
 - Concurrent research execution with configurable number of researchers
 - Iterative content cleaning with diff review and linting

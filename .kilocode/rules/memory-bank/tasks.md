@@ -4,10 +4,12 @@ This file documents repetitive tasks and their workflows for future reference.
 
 ## Implement Research Workflow Tools
 
-**Last performed:** Not yet performed
+**Last performed:** 2026-02-01 (Web search tool completed)
 **Files to modify:**
+
 - Create new package: `tools/` directory with tool implementations
-- Create: `tools/websearch.go` - Web search tool using Tavily API
+- Create: `tools/tavily_types.go` - Tavily API type definitions ✓
+- Create: `tools/tavily.go` - Tavily API client implementation using curl ✓
 - Create: `tools/scraper.go` - Page scraper tool using Playwright
 - Create: `tools/filemanager.go` - File manager tool for directory/file operations
 - Create: `tools/cleaner.go` - Content cleaner with iterative review
@@ -16,8 +18,9 @@ This file documents repetitive tasks and their workflows for future reference.
 - Modify: `cmd/main.go` - Integrate tools into research workflow
 
 **Steps:**
-1. Create tools package directory structure
-2. Implement web search tool with Tavily API integration
+
+1. Create tools package directory structure ✓
+2. Implement web search tool with Tavily API integration ✓
 3. Implement page scraper tool with Playwright
 4. Implement file manager tool for creating directories and saving files
 5. Implement content cleaner with iterative diff review and linting
@@ -28,6 +31,7 @@ This file documents repetitive tasks and their workflows for future reference.
 10. Test the complete research pipeline
 
 **Important notes:**
+
 - Tavily API provides both web search and page scraping with markdown conversion
 - Consider using Tavily's built-in scraping capabilities before implementing custom Playwright scraper
 - Content cleaning should be iterative with diff review until linting passes
@@ -37,6 +41,7 @@ This file documents repetitive tasks and their workflows for future reference.
 - All tools should implement a common interface for consistency
 
 **Example workflow:**
+
 ```
 1. Load configuration
 2. Create research directory (results/TOPIC/)
