@@ -12,24 +12,17 @@ import (
 )
 
 const (
-	tavilyAPIURL = "https://api.tavily.com/search"
-	defaultTimeout = 30 * time.Second
+	tavilyAPIURL   = "https://api.tavily.com/search"
+	DefaultTimeout = 30 * time.Second
 )
-
-// TavilyClient is a client for interacting with the Tavily API
-type TavilyClient struct {
-	apiKey     string
-	baseURL    string
-	httpClient *http.Client
-}
 
 // NewTavilyClient creates a new Tavily client with the given API key
 func NewTavilyClient(apiKey string) *TavilyClient {
 	return &TavilyClient{
-		apiKey:  apiKey,
-		baseURL: tavilyAPIURL,
-		httpClient: &http.Client{
-			Timeout: defaultTimeout,
+		APIKey:  apiKey,
+		BaseURL: tavilyAPIURL,
+		HttpClient: &http.Client{
+			Timeout: DefaultTimeout,
 		},
 	}
 }
@@ -37,16 +30,16 @@ func NewTavilyClient(apiKey string) *TavilyClient {
 // NewTavilyClientWithHTTPClient creates a new Tavily client with a custom HTTP client
 func NewTavilyClientWithHTTPClient(apiKey string, httpClient *http.Client) *TavilyClient {
 	return &TavilyClient{
-		apiKey:     apiKey,
-		baseURL:    tavilyAPIURL,
-		httpClient: httpClient,
+		APIKey:     apiKey,
+		BaseURL:    tavilyAPIURL,
+		HttpClient: httpClient,
 	}
 }
 
 // Search performs a search using the Tavily API
 func (c *TavilyClient) Search(ctx context.Context, req *TavilySearchRequest) (*TavilySearchResponse, error) {
 	// Validate the request
-	if err := validateRequest(req); err != nil {
+	if err := ValidateRequest(req); err != nil {
 		return nil, fmt.Errorf("invalid request: %w", err)
 	}
 
@@ -57,17 +50,17 @@ func (c *TavilyClient) Search(ctx context.Context, req *TavilySearchRequest) (*T
 	}
 
 	// Create HTTP request
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL, bytes.NewBuffer(jsonData))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL, bytes.NewBuffer(jsonData))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
 	}
 
 	// Set headers
-	httpReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", c.apiKey))
+	httpReq.Header.Set("Authorization", fmt.Sprintf("Bearer %s", c.APIKey))
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	// Execute the HTTP request
-	httpResp, err := c.httpClient.Do(httpReq)
+	httpResp, err := c.HttpClient.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute HTTP request: %w", err)
 	}
@@ -93,8 +86,8 @@ func (c *TavilyClient) Search(ctx context.Context, req *TavilySearchRequest) (*T
 	return &response, nil
 }
 
-// validateRequest validates the search request parameters
-func validateRequest(req *TavilySearchRequest) error {
+// ValidateRequest validates the search request parameters
+func ValidateRequest(req *TavilySearchRequest) error {
 	if req.Query == "" {
 		return fmt.Errorf("query is required")
 	}
@@ -117,13 +110,13 @@ func validateRequest(req *TavilySearchRequest) error {
 
 	// Validate date format if provided
 	if req.StartDate != nil {
-		if !isValidDate(*req.StartDate) {
+		if !IsValidDate(*req.StartDate) {
 			return fmt.Errorf("start_date must be in YYYY-MM-DD format")
 		}
 	}
 
 	if req.EndDate != nil {
-		if !isValidDate(*req.EndDate) {
+		if !IsValidDate(*req.EndDate) {
 			return fmt.Errorf("end_date must be in YYYY-MM-DD format")
 		}
 	}
@@ -138,8 +131,8 @@ func validateRequest(req *TavilySearchRequest) error {
 	return nil
 }
 
-// isValidDate checks if a string is a valid date in YYYY-MM-DD format
-func isValidDate(date string) bool {
+// IsValidDate checks if a string is a valid date in YYYY-MM-DD format
+func IsValidDate(date string) bool {
 	// Use regex to validate format
 	matched, _ := regexp.MatchString(`^\d{4}-\d{2}-\d{2}$`, date)
 	if !matched {
@@ -155,17 +148,17 @@ func isValidDate(date string) bool {
 func DefaultSearchRequest(query string) *TavilySearchRequest {
 	rawContent := "markdown"
 	return &TavilySearchRequest{
-		Query:                   query,
-		AutoParameters:          false,
-		Topic:                   "general",
-		SearchDepth:             "basic",
-		ChunksPerSource:         3,
-		MaxResults:              20,
-		IncludeAnswer:           false,
-		IncludeRawContent:       &rawContent,
-		IncludeImages:           false,
+		Query:                    query,
+		AutoParameters:           false,
+		Topic:                    "general",
+		SearchDepth:              "basic",
+		ChunksPerSource:          3,
+		MaxResults:               20,
+		IncludeAnswer:            false,
+		IncludeRawContent:        &rawContent,
+		IncludeImages:            false,
 		IncludeImageDescriptions: false,
-		IncludeFavicon:          false,
-		IncludeUsage:            true,
+		IncludeFavicon:           false,
+		IncludeUsage:             true,
 	}
 }

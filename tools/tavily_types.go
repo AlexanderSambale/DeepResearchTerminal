@@ -1,25 +1,34 @@
 package tools
 
+import "net/http"
+
+// TavilyClient is a client for interacting with the Tavily API
+type TavilyClient struct {
+	APIKey     string
+	BaseURL    string
+	HttpClient *http.Client
+}
+
 // TavilySearchRequest represents a search request to the Tavily API
 type TavilySearchRequest struct {
-	Query                   string   `json:"query"`
-	AutoParameters          bool     `json:"auto_parameters"`
-	Topic                   string   `json:"topic"`
-	SearchDepth             string   `json:"search_depth"`
-	ChunksPerSource         int      `json:"chunks_per_source"`
-	MaxResults              int      `json:"max_results"`
-	TimeRange               *string  `json:"time_range,omitempty"`
-	StartDate               *string  `json:"start_date,omitempty"`
-	EndDate                 *string  `json:"end_date,omitempty"`
-	IncludeAnswer           bool     `json:"include_answer"`
-	IncludeRawContent       *string  `json:"include_raw_content,omitempty"`
-	IncludeImages           bool     `json:"include_images"`
-	IncludeImageDescriptions bool    `json:"include_image_descriptions"`
-	IncludeFavicon          bool     `json:"include_favicon"`
-	IncludeDomains          []string `json:"include_domains,omitempty"`
-	ExcludeDomains          []string `json:"exclude_domains,omitempty"`
-	Country                 *string  `json:"country,omitempty"`
-	IncludeUsage            bool     `json:"include_usage"`
+	Query                    string   `json:"query"`
+	AutoParameters           bool     `json:"auto_parameters"`
+	Topic                    string   `json:"topic"`
+	SearchDepth              string   `json:"search_depth"`
+	ChunksPerSource          int      `json:"chunks_per_source"`
+	MaxResults               int      `json:"max_results"`
+	TimeRange                *string  `json:"time_range,omitempty"`
+	StartDate                *string  `json:"start_date,omitempty"`
+	EndDate                  *string  `json:"end_date,omitempty"`
+	IncludeAnswer            bool     `json:"include_answer"`
+	IncludeRawContent        *string  `json:"include_raw_content,omitempty"`
+	IncludeImages            bool     `json:"include_images"`
+	IncludeImageDescriptions bool     `json:"include_image_descriptions"`
+	IncludeFavicon           bool     `json:"include_favicon"`
+	IncludeDomains           []string `json:"include_domains,omitempty"`
+	ExcludeDomains           []string `json:"exclude_domains,omitempty"`
+	Country                  *string  `json:"country,omitempty"`
+	IncludeUsage             bool     `json:"include_usage"`
 }
 
 // TavilySearchResponse represents the response from the Tavily API
