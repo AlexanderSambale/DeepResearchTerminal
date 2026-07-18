@@ -1,0 +1,5 @@
+The original config should be split.
+
+Keep only llm and search_engine. Make a default path to `$HOME/.config/DeepResearchTerminal/configuration.toml` or read an ENV Variable DEEP_RESEARCH_CONFIG.
+
+The cli should have an option to specify the [research] section. Like where you can find this part of the config. If none is specified. Ask a question for every variable. Start with the topic, then the directory.
