@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
 	"DeepResearchTerminal/config"
+	"DeepResearchTerminal/results"
 )
 
 const (
@@ -30,26 +32,30 @@ func main() {
 	// Define command-line flags using pflag
 	// Configuration file
 	pflag.StringP("config", "c", "./configuration.toml", "Path to the configuration file")
-	
+
 	// LLM settings
 	pflag.String("llm-model", "", "LLM model to use (overrides config file)")
 	pflag.String("llm-base-url", "", "LLM API base URL (overrides config file)")
 	pflag.String("llm-api-key", "", "LLM API key (overrides config file)")
-	
+
 	// Search engine settings
 	pflag.String("tavily-api-key", "", "Tavily API key for web search (overrides config file)")
-	
+
 	// Research settings
 	pflag.String("topic", "", "Research topic (overrides config file)")
 	pflag.Int("max-iterations", 0, "Maximum researcher iterations (overrides config file)")
 	pflag.Int("max-concurrent", 0, "Maximum concurrent researchers (overrides config file)")
 	pflag.String("results-dir", "", "Results directory path (overrides config file)")
 	pflag.String("result-dir", "", "Result directory name (overrides config file)")
-	
+
+	// Research flags
+	pflag.Bool("continue", true, "Continue research, skip already completed tavily search")
+	pflag.Bool("skip-research", false, "Skip tavily search entirely if research is complete")
+
 	// General flags
 	pflag.BoolP("version", "v", false, "Show version information")
 	pflag.BoolP("help", "h", false, "Show help information")
-	
+
 	// Parse command-line flags
 	pflag.Parse()
 
@@ -87,6 +93,24 @@ func main() {
 		log.Fatalf("Configuration validation failed: %v", err)
 	}
 
+	// Check if research is already complete (skip tavily search if so)
+	if v.GetBool("skip-research") {
+		dir := filepath.Join(cfg.Research.ResultsDirectory, cfg.Research.ResultDirectory)
+		if exists, _ := results.IsResearchComplete(dir); exists {
+			fmt.Printf("Research already complete, skipping tavily search.")
+			os.Exit(0)
+		}
+	}
+
+	// Run research pipeline (includes tavily search if not already done)
+	runResearchResult, err := runResearch(cfg)
+	if err != nil {
+		log.Fatalf("Research failed: %v", err)
+	}
+	if runResearchResult {
+		fmt.Println("Research already complete, continuing to next step...")
+	}
+
 	// Print configuration
 	fmt.Println(cfg.String())
 	fmt.Println("Configuration loaded and validated successfully!")
@@ -104,12 +128,12 @@ func overrideConfigFromFlags(v *viper.Viper, cfg *config.Config) {
 	if v.IsSet("llm-api-key") && v.GetString("llm-api-key") != "" {
 		cfg.LLM.APIKey = v.GetString("llm-api-key")
 	}
-	
+
 	// Override search engine settings
 	if v.IsSet("tavily-api-key") && v.GetString("tavily-api-key") != "" {
 		cfg.SearchEngine.TavilyAPIKey = v.GetString("tavily-api-key")
 	}
-	
+
 	// Override research settings
 	if v.IsSet("topic") && v.GetString("topic") != "" {
 		cfg.Research.Topic = v.GetString("topic")
@@ -145,6 +169,8 @@ func printHelp() {
 	fmt.Println("  --max-concurrent <number>     Maximum concurrent researchers (overrides config file)")
 	fmt.Println("  --results-dir <path>          Results directory path (overrides config file)")
 	fmt.Println("  --result-dir <name>           Result directory name (overrides config file)")
+	fmt.Println("  --skip-research               Skip tavily search if research is already complete")
+	fmt.Println("  --continue                    Continue from last step, skip already completed research")
 	fmt.Println("  -v, --version                 Show version information")
 	fmt.Println("  -h, --help                    Show this help message")
 	fmt.Println()
