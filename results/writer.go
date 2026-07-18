@@ -2,6 +2,7 @@ package results
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,7 +36,8 @@ func SanitizeTitle(title string) string {
 
 // WriteResults writes markdown files for each result in a TavilySearchResponse.
 // It returns a list of written file names (relative to the output directory).
-func WriteResults(response *tools.TavilySearchResponse, outputDir string) ([]string, error) {
+// Existing files are overwritten if overwrite is true.
+func WriteResults(response *tools.TavilySearchResponse, outputDir string, overwrite bool) ([]string, error) {
 	if response == nil {
 		return nil, fmt.Errorf("response is nil")
 	}
@@ -57,6 +59,14 @@ func WriteResults(response *tools.TavilySearchResponse, outputDir string) ([]str
 		// Create filename
 		filename := fmt.Sprintf("%s.md", sanitizedTitle)
 		filePath := filepath.Join(outputDir, filename)
+
+		// Check if file already exists
+		if !overwrite {
+			if _, err := os.Stat(filePath); err == nil {
+				log.Printf("File already exists, skipping: %s", filePath)
+				continue
+			}
+		}
 
 		// Create markdown content
 		content := buildMarkdown(result)
