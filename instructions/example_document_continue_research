@@ -1,0 +1,3 @@
+Now use @"configuration copy.toml" to create research_metadata.json.
+Also use @request.json @Requests.rest for the tavily files.
+Do not run the program. Just create "mock" data from already available config and requests/responses.
