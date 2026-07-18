@@ -1,0 +1,2 @@
+Implement or adjust @adr/002_split_config_and_research.md
+Use gherkin style for tests, but do not install new packages.
