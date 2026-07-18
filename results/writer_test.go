@@ -101,7 +101,7 @@ func TestWriteResults_CreatesFilesForEachResult(t *testing.T) {
 		},
 	}
 
-	files, err := results.WriteResults(response, outputDir)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -132,7 +132,7 @@ func TestWriteResults_CorrectFrontmatter(t *testing.T) {
 		},
 	}
 
-	files, err := results.WriteResults(response, outputDir)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -176,7 +176,7 @@ func TestWriteResults_CorrectTitleAndContent(t *testing.T) {
 		},
 	}
 
-	files, err := results.WriteResults(response, outputDir)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -213,7 +213,7 @@ func TestWriteResults_IgnoresRawContent(t *testing.T) {
 		},
 	}
 
-	files, err := results.WriteResults(response, outputDir)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -242,7 +242,7 @@ func TestWriteResults_WritesToCorrectDirectory(t *testing.T) {
 		},
 	}
 
-	files, err := results.WriteResults(response, outputDir)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -271,7 +271,7 @@ func TestWriteResults_CreatesOutputDirectory(t *testing.T) {
 		},
 	}
 
-	_, err := results.WriteResults(response, outputDir)
+	_, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -296,7 +296,7 @@ func TestWriteResults_NilResponse(t *testing.T) {
 
 	outputDir := t.TempDir()
 
-	_, err := results.WriteResults(nil, outputDir)
+	_, err := results.WriteResults(nil, outputDir, false)
 
 	if err == nil {
 		t.Fatal("want error, got nil")
@@ -316,7 +316,7 @@ func TestWriteResults_EmptyResults(t *testing.T) {
 		Results: []tools.TavilyResult{},
 	}
 
-	files, err := results.WriteResults(response, outputDir)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -341,7 +341,7 @@ func TestWriteResults_SanitizesTitle(t *testing.T) {
 		},
 	}
 
-	files, err := results.WriteResults(response, outputDir)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -353,6 +353,76 @@ func TestWriteResults_SanitizesTitle(t *testing.T) {
 	// Check that filename doesn't contain invalid characters
 	filename := files[0]
 	assertNoInvalidChars(t, filename)
+}
+
+// Scenario: WriteResults skips existing files when skipIfExists is true
+//
+//  Given a file already exists in the output directory
+//  When WriteResults is called with skipIfExists = true
+//  Then file is not overwritten
+func TestWriteResults_SkipIfExists(t *testing.T) {
+	t.Parallel()
+
+	outputDir := t.TempDir()
+
+	// Create existing file with same name as what would be generated
+	existingFile := filepath.Join(outputDir, "Existing.md")
+	if err := os.WriteFile(existingFile, []byte("existing content"), 0644); err != nil {
+		t.Fatalf("write existing file: %v", err)
+	}
+
+	response := &tools.TavilySearchResponse{
+		Results: []tools.TavilyResult{
+			{Title: "Existing", Content: "new content", Score: 0.9, URL: "https://example.com"},
+		},
+	}
+
+	files, err := results.WriteResults(response, outputDir, true)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// File should be skipped, so no files written
+	if len(files) != 0 {
+		t.Fatalf("want 0 files (skipped), got %d", len(files))
+	}
+
+	// Verify original content is preserved
+	content, err := os.ReadFile(existingFile)
+	if err != nil {
+		t.Fatalf("read file: %v", err)
+	}
+	if string(content) != "existing content" {
+		t.Fatalf("want 'existing content', got %q", string(content))
+	}
+}
+
+// Scenario: WriteResults writes new files when skipIfExists is true and file doesn't exist
+//
+//  Given no file exists in the output directory
+//  When WriteResults is called with skipIfExists = true
+//  Then new file is written
+func TestWriteResults_SkipIfExistsNoExisting(t *testing.T) {
+	t.Parallel()
+
+	outputDir := t.TempDir()
+
+	response := &tools.TavilySearchResponse{
+		Results: []tools.TavilyResult{
+			{Title: "New Result", Content: "new content", Score: 0.9, URL: "https://example.com"},
+		},
+	}
+
+	files, err := results.WriteResults(response, outputDir, true)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(files) != 1 {
+		t.Fatalf("want 1 file, got %d", len(files))
+	}
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -370,37 +440,4 @@ func assertNoInvalidChars(t *testing.T, s string) {
 	}
 }
 
-func assertNotEmpty(t *testing.T, s string) {
-	t.Helper()
-	if s == "" {
-		t.Error("expected non-empty string")
-	}
-}
 
-func assertNoConsecutiveHyphens(t *testing.T, s string) {
-	t.Helper()
-	if strings.Contains(s, "--") {
-		t.Errorf("expected no consecutive hyphens, got %q", s)
-	}
-}
-
-func assertEqStr(t *testing.T, label string, got, want string) {
-	t.Helper()
-	if got != want {
-		t.Errorf("[%s] got %q, want %q", label, got, want)
-	}
-}
-
-func assertContains(t *testing.T, got, sub string) {
-	t.Helper()
-	if !strings.Contains(got, sub) {
-		t.Errorf("want %q in %q", sub, got)
-	}
-}
-
-func assertNotContains(t *testing.T, got, sub string) {
-	t.Helper()
-	if strings.Contains(got, sub) {
-		t.Errorf("unexpected %q in %q", sub, got)
-	}
-}
