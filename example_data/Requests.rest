@@ -1,0 +1,26 @@
+curl --request POST \
+  --url https://api.tavily.com/search \
+  --header 'Authorization: Bearer tvly-dev-*****' \
+  --header 'Content-Type: application/json' \
+  --data '
+{
+  "query": "What open source tools are there for realtime speech to text? Example faster whisper, parakeet tdt",
+  "auto_parameters": false,
+  "topic": "general",
+  "search_depth": "basic",
+  "chunks_per_source": 3,
+  "max_results": 20,
+  "time_range": null,
+  "start_date": "2025-02-09",
+  "end_date": "2025-12-29",
+  "include_answer": false,
+  "include_raw_content": "markdown",
+  "include_images": false,
+  "include_image_descriptions": false,
+  "include_favicon": false,
+  "include_domains": [],
+  "exclude_domains": [],
+  "country": null,
+  "include_usage": true
+}
+'
