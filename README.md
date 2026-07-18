@@ -125,13 +125,22 @@ DeepResearchTerminal/
 
 ## Development
 
+### Tests
+
+You can run a whole group of tests or a smaller group in only one file, but then you have to also add helper files.
+
+```bash
+go test -v ./results/
+go test -v ./results/tavily_schema_test.go ./results/test_helpers_test.go
+```
+
 ### Dependencies
 
 - `github.com/pelletier/go-toml/v2` - TOML configuration parsing
 
 ### External APIs
 
-- **Tavily API**: Web search service (https://api.tavily.com/search)
+- **Tavily API**: Web search service (<https://api.tavily.com/search>)
   - Supports markdown content extraction
   - Configurable search parameters (depth, max results, time range, etc.)
 - **LLM API**: For AI-powered content processing
@@ -140,15 +149,18 @@ DeepResearchTerminal/
 ## Current Status
 
 **Implemented:**
+
 - Go module setup
 - Configuration parser with TOML support
 - CLI entry point with flag support
 - Validation for required configuration fields
 
 **In Progress:**
+
 - Research workflow tools implementation
 
 **Planned:**
+
 - Web search tool integration
 - Page scraper tool with Playwright
 - File manager tool
