@@ -1,0 +1,7 @@
+[llm]
+MODEL = "glm-4.7"
+BASE_URL = "https://chat-ai.academiccloud.de/v1"
+API_KEY = "<your-llm-key-here>"
+
+[search_engine]
+TAVILY_API_KEY = "<your-tavily-key-here>"
