@@ -1,6 +1,7 @@
 package results
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -32,6 +33,35 @@ func SanitizeTitle(title string) string {
 	result := strings.TrimSpace(collapsed)
 
 	return result
+}
+
+// SaveSearchResponse writes the full TavilySearchResponse to a JSON file named "search_response.json".
+// It creates the directory if it does not exist.
+// Returns the path of the written file.
+func SaveSearchResponse(response *tools.TavilySearchResponse, dir string) (string, error) {
+	if response == nil {
+		return "", fmt.Errorf("response is nil")
+	}
+
+	// Ensure target directory exists
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", fmt.Errorf("failed to create directory %q: %w", dir, err)
+	}
+
+	// Marshal response to JSON
+	data, err := json.MarshalIndent(response, "", "  ")
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal response: %w", err)
+	}
+
+	// Write file
+	filename := "search_response.json"
+	filePath := filepath.Join(dir, filename)
+	if err := os.WriteFile(filePath, data, 0644); err != nil {
+		return "", fmt.Errorf("failed to write response file: %w", err)
+	}
+
+	return filePath, nil
 }
 
 // WriteResults writes markdown files for each result in a TavilySearchResponse.
