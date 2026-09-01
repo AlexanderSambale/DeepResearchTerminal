@@ -1,11 +1,12 @@
 package results_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pelletier/go-toml/v2"
 
 	"DeepResearchTerminal/config"
 	"DeepResearchTerminal/results"
@@ -15,26 +16,23 @@ import (
 // Gherkin: SaveResearchMetadata
 // ─────────────────────────────────────────────────────────────
 
-// Scenario: SaveResearchMetadata writes valid metadata JSON
+// Scenario: SaveResearchMetadata writes valid metadata TOML
 //
-//	Given a valid config with all research fields populated
+//	Given a valid research config with all research fields populated
 //	When SaveResearchMetadata is called with a target directory
-//	Then a JSON file is written with correct metadata
+//	Then a TOML file is written with correct metadata
 func TestSaveResearchMetadata_ValidConfig(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		Research: config.ResearchConfig{
-			Topic:                    "AI influence on interpersonal relations",
-			MaxResearcherIterations:  15,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "./results",
-			ResultDirectory:          "ai_influence",
-		},
+	researchCfg := &config.ResearchConfig{
+		Topic:                     "AI influence on interpersonal relations",
+		MaxResearcherIterations:   15,
+		MaxConcurrentResearchers: 3,
+		ResultsDirectory:          "./results",
 	}
 
 	dir := t.TempDir()
-	path, err := results.SaveResearchMetadata(cfg, dir)
+	path, err := results.SaveResearchMetadata(researchCfg, dir)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -52,7 +50,7 @@ func TestSaveResearchMetadata_ValidConfig(t *testing.T) {
 	}
 
 	var meta results.ResearchMetadata
-	if err := json.Unmarshal(data, &meta); err != nil {
+	if err := toml.Unmarshal(data, &meta); err != nil {
 		t.Fatalf("failed to unmarshal: %v", err)
 	}
 
@@ -60,7 +58,6 @@ func TestSaveResearchMetadata_ValidConfig(t *testing.T) {
 	assertEqInt(t, "MaxResearcherIterations", meta.MaxResearcherIterations, 15)
 	assertEqInt(t, "MaxConcurrentResearchers", meta.MaxConcurrentResearchers, 3)
 	assertEqStr(t, "ResultsDirectory", meta.ResultsDirectory, "./results")
-	assertEqStr(t, "ResultDirectory", meta.ResultDirectory, "ai_influence")
 }
 
 // Scenario: SaveResearchMetadata returns error for nil config
@@ -89,13 +86,11 @@ func TestSaveResearchMetadata_NilConfig(t *testing.T) {
 func TestSaveResearchMetadata_InvalidConfig(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		Research: config.ResearchConfig{
-			Topic: "",
-		},
+	researchCfg := &config.ResearchConfig{
+		Topic: "",
 	}
 
-	_, err := results.SaveResearchMetadata(cfg, t.TempDir())
+	_, err := results.SaveResearchMetadata(researchCfg, t.TempDir())
 
 	if err == nil {
 		t.Fatal("want error, got nil")
@@ -113,18 +108,15 @@ func TestSaveResearchMetadata_InvalidConfig(t *testing.T) {
 func TestSaveResearchMetadata_CreateDirectory(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		Research: config.ResearchConfig{
-			Topic:                    "test topic",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 2,
-			ResultsDirectory:         "./results",
-			ResultDirectory:          "test",
-		},
+	researchCfg := &config.ResearchConfig{
+		Topic:                     "test topic",
+		MaxResearcherIterations:   5,
+		MaxConcurrentResearchers: 2,
+		ResultsDirectory:          "./results",
 	}
 
 	dir := filepath.Join(t.TempDir(), "new", "nested", "dir")
-	path, err := results.SaveResearchMetadata(cfg, dir)
+	path, err := results.SaveResearchMetadata(researchCfg, dir)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -145,53 +137,47 @@ func TestSaveResearchMetadata_CreateDirectory(t *testing.T) {
 //
 //	Given a valid config and target directory
 //	When SaveResearchMetadata is called
-//	Then file is named "research_metadata.json"
+//	Then file is named "research_metadata.toml"
 func TestSaveResearchMetadata_Filename(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		Research: config.ResearchConfig{
-			Topic:                    "test topic",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 2,
-			ResultsDirectory:         "./results",
-			ResultDirectory:          "test",
-		},
+	researchCfg := &config.ResearchConfig{
+		Topic:                     "test topic",
+		MaxResearcherIterations:   5,
+		MaxConcurrentResearchers: 2,
+		ResultsDirectory:          "./results",
 	}
 
 	dir := t.TempDir()
-	_, err := results.SaveResearchMetadata(cfg, dir)
+	_, err := results.SaveResearchMetadata(researchCfg, dir)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	expectedFile := filepath.Join(dir, "research_metadata.json")
+	expectedFile := filepath.Join(dir, "research_metadata.toml")
 	if _, err := os.Stat(expectedFile); os.IsNotExist(err) {
 		t.Fatalf("expected file not found: %s", expectedFile)
 	}
 }
 
-// Scenario: SaveResearchMetadata produces valid JSON
+// Scenario: SaveResearchMetadata produces valid TOML
 //
 //	Given a valid config
 //	When SaveResearchMetadata is called
-//	Then the written file is valid JSON
-func TestSaveResearchMetadata_ValidJSON(t *testing.T) {
+//	Then the written file is valid TOML
+func TestSaveResearchMetadata_ValidTOML(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		Research: config.ResearchConfig{
-			Topic:                    "test topic",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 2,
-			ResultsDirectory:         "./results",
-			ResultDirectory:          "test",
-		},
+	researchCfg := &config.ResearchConfig{
+		Topic:                     "test topic",
+		MaxResearcherIterations:   5,
+		MaxConcurrentResearchers: 2,
+		ResultsDirectory:          "./results",
 	}
 
 	dir := t.TempDir()
-	path, err := results.SaveResearchMetadata(cfg, dir)
+	path, err := results.SaveResearchMetadata(researchCfg, dir)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -202,10 +188,10 @@ func TestSaveResearchMetadata_ValidJSON(t *testing.T) {
 		t.Fatalf("failed to read file: %v", err)
 	}
 
-	// Verify it's valid JSON
+	// Verify it's valid TOML
 	var v interface{}
-	if err := json.Unmarshal(data, &v); err != nil {
-		t.Fatalf("not valid JSON: %v", err)
+	if err := toml.Unmarshal(data, &v); err != nil {
+		t.Fatalf("not valid TOML: %v", err)
 	}
 }
 
@@ -215,25 +201,22 @@ func TestSaveResearchMetadata_ValidJSON(t *testing.T) {
 
 // Scenario: LoadResearchMetadata loads metadata from file
 //
-//	Given a file with valid metadata JSON
+//	Given a file with valid metadata TOML
 //	When LoadResearchMetadata is called with the file path
 //	Then loaded metadata matches the file content
 func TestLoadResearchMetadata_ValidFile(t *testing.T) {
 	t.Parallel()
 
 	// First save metadata
-	cfg := &config.Config{
-		Research: config.ResearchConfig{
-			Topic:                    "loaded topic",
-			MaxResearcherIterations:  10,
-			MaxConcurrentResearchers: 4,
-			ResultsDirectory:         "./results",
-			ResultDirectory:          "loaded",
-		},
+	researchCfg := &config.ResearchConfig{
+		Topic:                     "loaded topic",
+		MaxResearcherIterations:   10,
+		MaxConcurrentResearchers: 4,
+		ResultsDirectory:          "./results",
 	}
 
 	dir := t.TempDir()
-	path, err := results.SaveResearchMetadata(cfg, dir)
+	path, err := results.SaveResearchMetadata(researchCfg, dir)
 	if err != nil {
 		t.Fatalf("save failed: %v", err)
 	}
@@ -249,7 +232,6 @@ func TestLoadResearchMetadata_ValidFile(t *testing.T) {
 	assertEqInt(t, "MaxResearcherIterations", meta.MaxResearcherIterations, 10)
 	assertEqInt(t, "MaxConcurrentResearchers", meta.MaxConcurrentResearchers, 4)
 	assertEqStr(t, "ResultsDirectory", meta.ResultsDirectory, "./results")
-	assertEqStr(t, "ResultDirectory", meta.ResultDirectory, "loaded")
 }
 
 // Scenario: LoadResearchMetadata returns error for non-existent file
@@ -260,24 +242,24 @@ func TestLoadResearchMetadata_ValidFile(t *testing.T) {
 func TestLoadResearchMetadata_FileNotFound(t *testing.T) {
 	t.Parallel()
 
-	_, err := results.LoadResearchMetadata(filepath.Join(t.TempDir(), "nonexistent.json"))
+	_, err := results.LoadResearchMetadata(filepath.Join(t.TempDir(), "nonexistent.toml"))
 
 	if err == nil {
 		t.Fatal("want error, got nil")
 	}
 }
 
-// Scenario: LoadResearchMetadata returns error for invalid JSON
+// Scenario: LoadResearchMetadata returns error for invalid TOML
 //
-//	Given a file with invalid JSON
+//	Given a file with invalid TOML
 //	When LoadResearchMetadata is called with its path
 //	Then error mentions "parse"
-func TestLoadResearchMetadata_InvalidJSON(t *testing.T) {
+func TestLoadResearchMetadata_InvalidTOML(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	filePath := filepath.Join(dir, "invalid.json")
-	if err := os.WriteFile(filePath, []byte("not json"), 0644); err != nil {
+	filePath := filepath.Join(dir, "invalid.toml")
+	if err := os.WriteFile(filePath, []byte("not toml"), 0644); err != nil {
 		t.Fatalf("write failed: %v", err)
 	}
 
@@ -295,37 +277,29 @@ func TestLoadResearchMetadata_InvalidJSON(t *testing.T) {
 // Gherkin: ResearchMetadata struct
 // ─────────────────────────────────────────────────────────────
 
-// Scenario: ResearchMetadata serializes to expected JSON keys
+// Scenario: ResearchMetadata serializes to expected TOML keys
 //
 //	Given a ResearchMetadata with all fields populated
-//	When it is marshalled to JSON
+//	When it is marshalled to TOML
 //	Then keys match field tags
-func TestResearchMetadata_JSONKeys(t *testing.T) {
+func TestResearchMetadata_TOMLKeys(t *testing.T) {
 	t.Parallel()
 
 	meta := results.ResearchMetadata{
-		Topic:                    "test",
-		MaxResearcherIterations:  5,
+		Topic:                     "test",
+		MaxResearcherIterations:   5,
 		MaxConcurrentResearchers: 2,
-		ResultsDirectory:         "./results",
-		ResultDirectory:          "test",
+		ResultsDirectory:          "./results",
 	}
 
-	data, err := json.Marshal(meta)
+	data, err := toml.Marshal(meta)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 
-	var v map[string]interface{}
-	if err := json.Unmarshal(data, &v); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-
+	// Verify TOML keys are present
 	assertContains(t, string(data), "topic")
 	assertContains(t, string(data), "max_researcher_iterations")
 	assertContains(t, string(data), "max_concurrent_researchers")
 	assertContains(t, string(data), "results_directory")
-	assertContains(t, string(data), "result_directory")
 }
-
-
