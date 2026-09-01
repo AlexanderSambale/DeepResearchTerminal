@@ -12,17 +12,20 @@ import (
 	"DeepResearchTerminal/tools"
 )
 
+// researchMetadataName is the default name for the research metadata file.
+const researchMetadataName = "research_metadata.json"
+
 // runResearch checks if tavily research was already completed.
 // Returns true if research was already done (results exist), false if new search is needed.
-func runResearch(cfg *config.Config) (bool, error) {
-	dir := filepath.Join(cfg.Research.ResultsDirectory, cfg.Research.ResultDirectory)
+func runResearch(cfg *config.Config, researchCfg *config.ResearchConfig) (bool, error) {
+	dir := researchCfg.ResultsDirectory
 
 	// Check if research metadata already exists
-	if exists, err := results.IsResearchComplete(dir); err != nil {
-		return false, fmt.Errorf("failed to check research completeness: %w", err)
-	} else if exists {
+	if _, err := os.Stat(filepath.Join(dir, researchMetadataName)); err == nil {
 		fmt.Printf("Research already complete in %s, skipping tavily search.\n", dir)
 		return true, nil
+	} else if !os.IsNotExist(err) {
+		return false, fmt.Errorf("failed to check research completeness: %w", err)
 	}
 
 	// Research not complete - proceed with new search
@@ -32,7 +35,7 @@ func runResearch(cfg *config.Config) (bool, error) {
 	client := tools.NewTavilyClient(cfg.SearchEngine.TavilyAPIKey)
 
 	// Create search request
-	req := tools.DefaultSearchRequest(cfg.Research.Topic)
+	req := tools.DefaultSearchRequest(researchCfg.Topic)
 
 	// Execute search
 	response, err := client.Search(context.Background(), req)
@@ -45,7 +48,7 @@ func runResearch(cfg *config.Config) (bool, error) {
 	if err := os.MkdirAll(metaDir, 0755); err != nil {
 		return false, fmt.Errorf("failed to create metadata directory: %w", err)
 	}
-	metaPath, err := results.SaveResearchMetadata(cfg, metaDir)
+	metaPath, err := results.SaveResearchMetadata(researchCfg, metaDir)
 	if err != nil {
 		return false, fmt.Errorf("failed to save research metadata: %w", err)
 	}
@@ -57,6 +60,13 @@ func runResearch(cfg *config.Config) (bool, error) {
 		return false, fmt.Errorf("failed to write results: %w", err)
 	}
 	log.Printf("Wrote %d research results to %s", len(written), dir)
+
+	// Save full response as JSON
+	responsePath, err := results.SaveSearchResponse(response, dir)
+	if err != nil {
+		return false, fmt.Errorf("failed to save search response: %w", err)
+	}
+	log.Printf("Saved search response: %s", responsePath)
 
 	return false, nil
 }
