@@ -1,69 +1,55 @@
 package results
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"DeepResearchTerminal/config"
+	"github.com/pelletier/go-toml/v2"
 )
 
 // ResearchMetadata holds the research configuration saved to disk.
 type ResearchMetadata struct {
-	Topic                   string `json:"topic"`
-	MaxResearcherIterations int    `json:"max_researcher_iterations"`
-	MaxConcurrentResearchers int  `json:"max_concurrent_researchers"`
-	ResultsDirectory        string `json:"results_directory"`
-	ResultDirectory         string `json:"result_directory"`
+	Topic                     string `toml:"topic"`
+	MaxResearcherIterations   int    `toml:"max_researcher_iterations"`
+	MaxConcurrentResearchers int    `toml:"max_concurrent_researchers"`
+	ResultsDirectory          string `toml:"results_directory"`
 }
 
-// SaveResearchMetadata writes research metadata to a JSON file under the given directory.
+// SaveResearchMetadata writes research config metadata to a TOML file under the given directory.
 // It creates the directory if it does not exist.
+// Delegates field validation to ResearchConfig.Validate().
 // Returns the path of the written file.
-func SaveResearchMetadata(cfg *config.Config, dir string) (string, error) {
-	if cfg == nil {
-		return "", fmt.Errorf("config is nil")
+func SaveResearchMetadata(researchCfg *config.ResearchConfig, dir string) (string, error) {
+	if researchCfg == nil {
+		return "", fmt.Errorf("research config is nil")
 	}
 
-	// Validate research config fields only
-	if cfg.Research.Topic == "" {
-		return "", fmt.Errorf("invalid config: TOPIC is required")
-	}
-	if cfg.Research.MaxResearcherIterations <= 0 {
-		return "", fmt.Errorf("invalid config: MAX_RESEARCHER_ITERATIONS must be > 0")
-	}
-	if cfg.Research.MaxConcurrentResearchers <= 0 {
-		return "", fmt.Errorf("invalid config: MAX_CONCURRENT_RESEARCHERS must be > 0")
-	}
-	if cfg.Research.ResultsDirectory == "" {
-		return "", fmt.Errorf("invalid config: RESULTS_DIRECTORY is required")
-	}
-	if cfg.Research.ResultDirectory == "" {
-		return "", fmt.Errorf("invalid config: RESULT_DIRECTORY is required")
+	if err := researchCfg.Validate(); err != nil {
+		return "", fmt.Errorf("invalid config: %w", err)
 	}
 
 	meta := ResearchMetadata{
-		Topic:                    cfg.Research.Topic,
-		MaxResearcherIterations:  cfg.Research.MaxResearcherIterations,
-		MaxConcurrentResearchers: cfg.Research.MaxConcurrentResearchers,
-		ResultsDirectory:        cfg.Research.ResultsDirectory,
-		ResultDirectory:         cfg.Research.ResultDirectory,
+		Topic:                     researchCfg.Topic,
+		MaxResearcherIterations:   researchCfg.MaxResearcherIterations,
+		MaxConcurrentResearchers: researchCfg.MaxConcurrentResearchers,
+		ResultsDirectory:          researchCfg.ResultsDirectory,
 	}
 
 	// Ensure target directory exists
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, os.ModePerm); err != nil {
 		return "", fmt.Errorf("failed to create directory %q: %w", dir, err)
 	}
 
-	// Marshal metadata to JSON
-	data, err := json.MarshalIndent(meta, "", "  ")
+	// Marshal metadata to TOML
+	data, err := toml.Marshal(meta)
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal metadata: %w", err)
+		return "", fmt.Errorf("failed to encode metadata: %w", err)
 	}
 
 	// Write file
-	filename := "research_metadata.json"
+	filename := "research_metadata.toml"
 	filePath := filepath.Join(dir, filename)
 	if err := os.WriteFile(filePath, data, 0644); err != nil {
 		return "", fmt.Errorf("failed to write metadata file: %w", err)
@@ -72,7 +58,9 @@ func SaveResearchMetadata(cfg *config.Config, dir string) (string, error) {
 	return filePath, nil
 }
 
-// LoadResearchMetadata reads research metadata from a JSON file.
+// LoadResearchMetadata reads research metadata from a TOML file.
+// It decodes the TOML data into a ResearchMetadata struct.
+// Returns the metadata or an error if the file cannot be read or parsed.
 func LoadResearchMetadata(filePath string) (*ResearchMetadata, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
@@ -80,29 +68,11 @@ func LoadResearchMetadata(filePath string) (*ResearchMetadata, error) {
 	}
 
 	var meta ResearchMetadata
-	if err := json.Unmarshal(data, &meta); err != nil {
+	if err := toml.Unmarshal(data, &meta); err != nil {
 		return nil, fmt.Errorf("failed to parse metadata file: %w", err)
 	}
 
 	return &meta, nil
 }
 
-// IsResearchComplete checks if research has been completed by verifying the metadata file exists
-// and contains valid research configuration.
-// Returns true if research metadata file exists and is valid.
-func IsResearchComplete(dir string) (bool, error) {
-	filePath := filepath.Join(dir, "research_metadata.json")
 
-	// Check if file exists
-	if _, err := os.Stat(filePath); os.IsNotExist(err) {
-		return false, nil
-	}
-
-	// Try to load metadata to verify it's valid
-	_, err := LoadResearchMetadata(filePath)
-	if err != nil {
-		return false, err
-	}
-
-	return true, nil
-}
