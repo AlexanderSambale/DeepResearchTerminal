@@ -9,19 +9,19 @@ import (
 	"DeepResearchTerminal/config"
 )
 
-// writeTempConfig creates a temp yaml file, returns its path. Caller owns cleanup.
-func writeTempConfig(t *testing.T, yaml string) string {
+// writeTempConfig creates a temp toml file, returns its path. Caller owns cleanup.
+func writeTempConfig(t *testing.T, toml string) string {
 	t.Helper()
 	dir := t.TempDir()
-	p := filepath.Join(dir, "test.yaml")
-	if err := os.WriteFile(p, []byte(yaml), 0644); err != nil {
+	p := filepath.Join(dir, "test.toml")
+	if err := os.WriteFile(p, []byte(toml), 0644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	return p
 }
 
 // ─────────────────────────────────────────────────────────────
-// Gherkin: LoadConfig
+// Gherkin: LoadConfig (LLM + Search Engine)
 // ─────────────────────────────────────────────────────────────
 
 // Scenario: LoadConfig returns error for missing file
@@ -32,7 +32,7 @@ func writeTempConfig(t *testing.T, yaml string) string {
 func TestLoadConfig_MissingFile(t *testing.T) {
 	t.Parallel()
 
-	path := filepath.Join(t.TempDir(), "nonexistent.yaml")
+	path := filepath.Join(t.TempDir(), "nonexistent.toml")
 	_, err := config.LoadConfig(path)
 
 	if err == nil {
@@ -43,16 +43,16 @@ func TestLoadConfig_MissingFile(t *testing.T) {
 	}
 }
 
-// Scenario: LoadConfig returns error for invalid YAML
+// Scenario: LoadConfig returns error for invalid TOML
 //
-//	Given an invalid YAML config file
+//	Given an invalid TOML config file
 //	When LoadConfig is called
 //	Then error is returned
-func TestLoadConfig_InvalidYaml(t *testing.T) {
+func TestLoadConfig_InvalidToml(t *testing.T) {
 	t.Parallel()
 
-	yaml := ": invalid yaml {{{"
-	path := writeTempConfig(t, yaml)
+	toml := `= invalid toml {{{`
+	path := writeTempConfig(t, toml)
 	_, err := config.LoadConfig(path)
 
 	if err == nil {
@@ -60,31 +60,24 @@ func TestLoadConfig_InvalidYaml(t *testing.T) {
 	}
 }
 
-// Scenario: LoadConfig loads valid config
+// Scenario: LoadConfig loads valid config with LLM and search_engine
 //
-//	Given a valid YAML config with all fields
+//	Given a valid TOML config with llm and search_engine sections
 //	When LoadConfig is called
-//	Then populated Config is returned
-func TestLoadConfig_ValidYaml(t *testing.T) {
+//	Then populated Config is returned with correct fields
+func TestLoadConfig_ValidToml(t *testing.T) {
 	t.Parallel()
 
-	yaml := `
-llm:
-  MODEL: "gpt-4"
-  BASE_URL: "https://api.openai.com/v1"
-  API_KEY: "sk-abc123def456"
+	toml := `
+[llm]
+MODEL = "gpt-4"
+BASE_URL = "https://api.openai.com/v1"
+API_KEY = "sk-abc123def456"
 
-search_engine:
-  TAVILY_API_KEY: "tv-sk-xyz789"
-
-research:
-  TOPIC: "Go concurrency"
-  MAX_RESEARCHER_ITERATIONS: 5
-  MAX_CONCURRENT_RESEARCHERS: 3
-  RESULTS_DIRECTORY: "/tmp/results"
-  RESULT_DIRECTORY: "/tmp/result"
+[search_engine]
+TAVILY_API_KEY = "tv-sk-xyz789"
 `
-	path := writeTempConfig(t, yaml)
+	path := writeTempConfig(t, toml)
 
 	cfg, err := config.LoadConfig(path)
 	if err != nil {
@@ -95,38 +88,26 @@ research:
 	assertEqStr(t, "LLM.BaseURL", cfg.LLM.BaseURL, "https://api.openai.com/v1")
 	assertEqStr(t, "LLM.APIKey", cfg.LLM.APIKey, "sk-abc123def456")
 	assertEqStr(t, "SearchEngine.TavilyAPIKey", cfg.SearchEngine.TavilyAPIKey, "tv-sk-xyz789")
-	assertEqStr(t, "Research.Topic", cfg.Research.Topic, "Go concurrency")
-	assertEqInt(t, "Research.MaxResearcherIterations", cfg.Research.MaxResearcherIterations, 5)
-	assertEqInt(t, "Research.MaxConcurrentResearchers", cfg.Research.MaxConcurrentResearchers, 3)
-	assertEqStr(t, "Research.ResultsDirectory", cfg.Research.ResultsDirectory, "/tmp/results")
-	assertEqStr(t, "Research.ResultDirectory", cfg.Research.ResultDirectory, "/tmp/result")
 }
 
-// Scenario: LoadConfig handles empty values
+// Scenario: LoadConfig handles empty values without panic
 //
-//	Given a valid YAML config with empty values
+//	Given a valid TOML config with empty values
 //	When LoadConfig is called
 //	Then fields are empty strings (no panic)
 func TestLoadConfig_EmptyValues(t *testing.T) {
 	t.Parallel()
 
-	yaml := `
-llm:
-  MODEL: ""
-  BASE_URL: ""
-  API_KEY: ""
+	toml := `
+[llm]
+MODEL = ""
+BASE_URL = ""
+API_KEY = ""
 
-search_engine:
-  TAVILY_API_KEY: ""
-
-research:
-  TOPIC: ""
-  MAX_RESEARCHER_ITERATIONS: 0
-  MAX_CONCURRENT_RESEARCHERS: 0
-  RESULTS_DIRECTORY: ""
-  RESULT_DIRECTORY: ""
+[search_engine]
+TAVILY_API_KEY = ""
 `
-	path := writeTempConfig(t, yaml)
+	path := writeTempConfig(t, toml)
 
 	cfg, err := config.LoadConfig(path)
 	if err != nil {
@@ -136,12 +117,113 @@ research:
 	assertEqStr(t, "LLM.Model", cfg.LLM.Model, "")
 	assertEqStr(t, "LLM.BaseURL", cfg.LLM.BaseURL, "")
 	assertEqStr(t, "LLM.APIKey", cfg.LLM.APIKey, "")
-	assertEqStr(t, "Research.Topic", cfg.Research.Topic, "")
-	assertEqInt(t, "Research.MaxResearcherIterations", cfg.Research.MaxResearcherIterations, 0)
+	assertEqStr(t, "SearchEngine.TavilyAPIKey", cfg.SearchEngine.TavilyAPIKey, "")
 }
 
 // ─────────────────────────────────────────────────────────────
-// Gherkin: Validate
+// Gherkin: LoadResearch
+// ─────────────────────────────────────────────────────────────
+
+// Scenario: LoadResearch returns error for missing file
+//
+//	Given no research file at the supplied path
+//	When LoadResearch is called
+//	Then error is returned
+func TestLoadResearch_MissingFile(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "nonexistent.toml")
+	_, err := config.LoadResearch(path)
+
+	if err == nil {
+		t.Fatal("want error, got nil")
+	}
+	if !strings.Contains(err.Error(), "failed to read research file") {
+		t.Fatalf("error message: %q", err)
+	}
+}
+
+// Scenario: LoadResearch loads valid research config
+//
+//	Given a valid TOML config with research section
+//	When LoadResearch is called
+//	Then populated ResearchConfig is returned with correct fields
+func TestLoadResearch_ValidToml(t *testing.T) {
+	t.Parallel()
+
+	toml := `
+[research]
+TOPIC = "AI research"
+MAX_RESEARCHER_ITERATIONS = 15
+MAX_CONCURRENT_RESEARCHERS = 3
+RESULTS_DIRECTORY = "/tmp/results"
+`
+	path := writeTempConfig(t, toml)
+
+	rc, err := config.LoadResearch(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertEqStr(t, "Research.Topic", rc.Topic, "AI research")
+	assertEqInt(t, "Research.MaxResearcherIterations", rc.MaxResearcherIterations, 15)
+	assertEqInt(t, "Research.MaxConcurrentResearchers", rc.MaxConcurrentResearchers, 3)
+	assertEqStr(t, "Research.ResultsDirectory", rc.ResultsDirectory, "/tmp/results")
+}
+
+// Scenario: LoadResearch handles empty values
+//
+//	Given a valid TOML config with empty research values
+//	When LoadResearch is called
+//	Then fields are empty/zero (no panic)
+func TestLoadResearch_EmptyValues(t *testing.T) {
+	t.Parallel()
+
+	toml := `
+[research]
+TOPIC = ""
+MAX_RESEARCHER_ITERATIONS = 0
+MAX_CONCURRENT_RESEARCHERS = 0
+RESULTS_DIRECTORY = ""
+`
+	path := writeTempConfig(t, toml)
+
+	rc, err := config.LoadResearch(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertEqStr(t, "Research.Topic", rc.Topic, "")
+	assertEqInt(t, "Research.MaxResearcherIterations", rc.MaxResearcherIterations, 0)
+	assertEqInt(t, "Research.MaxConcurrentResearchers", rc.MaxConcurrentResearchers, 0)
+	assertEqStr(t, "Research.ResultsDirectory", rc.ResultsDirectory, "")
+}
+
+// Scenario: LoadResearch reads example_data/research.toml
+//
+//  Given the example_data/research.toml file on disk
+//  When LoadResearch is called with that path
+//  Then ResearchConfig matches the file's content
+func TestLoadResearch_FromExampleFile(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join("..", "example_data", "research.toml")
+
+	rc, err := config.LoadResearch(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertContains(t, rc.Topic, "Write a paper")
+	assertContains(t, rc.Topic, "interpersonal")
+	assertContains(t, rc.Topic, "relations")
+	assertEqInt(t, "Research.MaxResearcherIterations", rc.MaxResearcherIterations, 15)
+	assertEqInt(t, "Research.MaxConcurrentResearchers", rc.MaxConcurrentResearchers, 3)
+	assertEqStr(t, "Research.ResultsDirectory", rc.ResultsDirectory, "./results")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Gherkin: Validate (Config)
 // ─────────────────────────────────────────────────────────────
 
 // Scenario: Validate passes for complete config
@@ -160,13 +242,6 @@ func TestValidate_Pass(t *testing.T) {
 		},
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
 		},
 	}
 
@@ -193,13 +268,6 @@ func TestValidate_MissingModel(t *testing.T) {
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "tv-sk-xyz789",
 		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
 	}
 
 	err := cfg.Validate()
@@ -222,13 +290,6 @@ func TestValidate_MissingBaseURL(t *testing.T) {
 		},
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
 		},
 	}
 
@@ -253,13 +314,6 @@ func TestValidate_EmptyAPIKey(t *testing.T) {
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "tv-sk-xyz789",
 		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
 	}
 
 	err := cfg.Validate()
@@ -282,13 +336,6 @@ func TestValidate_PlaceholderAPIKey(t *testing.T) {
 		},
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
 		},
 	}
 
@@ -313,13 +360,6 @@ func TestValidate_EmptyTavilyKey(t *testing.T) {
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "",
 		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
 	}
 
 	err := cfg.Validate()
@@ -343,209 +383,142 @@ func TestValidate_PlaceholderTavilyKey(t *testing.T) {
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "<your-key>",
 		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
 	}
 
 	err := cfg.Validate()
 	assertErrContains(t, err, "TAVILY_API_KEY")
 }
 
-// Scenario: Validate fails when TOPIC is empty
+// ─────────────────────────────────────────────────────────────
+// Gherkin: ValidateResearch
+// ─────────────────────────────────────────────────────────────
+
+// Scenario: ValidateResearch passes for complete research config
 //
-//	Given a Config with empty TOPIC
-//	When Validate is called
-//	Then error mentions "TOPIC"
-func TestValidate_EmptyTopic(t *testing.T) {
+//	Given a ResearchConfig with all required valid fields
+//	When ValidateResearch is called
+//	Then nil error is returned
+func TestValidateResearch_Pass(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "gpt-4",
-			BaseURL: "https://api.openai.com/v1",
-			APIKey:  "sk-abc123def456",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
+	rc := &config.ResearchConfig{
+		Topic:                     "AI research",
+		MaxResearcherIterations:   15,
+		MaxConcurrentResearchers: 3,
+		ResultsDirectory:          "/tmp/results",
 	}
 
-	err := cfg.Validate()
+	err := rc.Validate()
+	if err != nil {
+		t.Fatalf("want nil, got: %v", err)
+	}
+}
+
+// Scenario: ValidateResearch fails when TOPIC is empty
+//
+//	Given a ResearchConfig with empty TOPIC
+//	When ValidateResearch is called
+//	Then error mentions "TOPIC"
+func TestValidateResearch_EmptyTopic(t *testing.T) {
+	t.Parallel()
+
+	rc := &config.ResearchConfig{
+		Topic:                     "",
+		MaxResearcherIterations:   15,
+		MaxConcurrentResearchers: 3,
+		ResultsDirectory:          "/tmp/results",
+	}
+
+	err := rc.Validate()
 	assertErrContains(t, err, "TOPIC")
 }
 
-// Scenario: Validate fails when MAX_RESEARCHER_ITERATIONS is zero
+// Scenario: ValidateResearch fails when MAX_RESEARCHER_ITERATIONS is zero
 //
-//	Given a Config with MAX_RESEARCHER_ITERATIONS = 0
-//	When Validate is called
+//	Given a ResearchConfig with MAX_RESEARCHER_ITERATIONS = 0
+//	When ValidateResearch is called
 //	Then error mentions "MAX_RESEARCHER_ITERATIONS"
-func TestValidate_ZeroMaxIterations(t *testing.T) {
+func TestValidateResearch_ZeroMaxIterations(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "gpt-4",
-			BaseURL: "https://api.openai.com/v1",
-			APIKey:  "sk-abc123def456",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  0,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
+	rc := &config.ResearchConfig{
+		Topic:                     "AI research",
+		MaxResearcherIterations:   0,
+		MaxConcurrentResearchers: 3,
+		ResultsDirectory:          "/tmp/results",
 	}
 
-	err := cfg.Validate()
+	err := rc.Validate()
 	assertErrContains(t, err, "MAX_RESEARCHER_ITERATIONS")
 }
 
-// Scenario: Validate fails when MAX_RESEARCHER_ITERATIONS is negative
+// Scenario: ValidateResearch fails when MAX_RESEARCHER_ITERATIONS is negative
 //
-//	Given a Config with MAX_RESEARCHER_ITERATIONS = -1
-//	When Validate is called
+//	Given a ResearchConfig with MAX_RESEARCHER_ITERATIONS = -1
+//	When ValidateResearch is called
 //	Then error mentions "MAX_RESEARCHER_ITERATIONS"
-func TestValidate_NegativeMaxIterations(t *testing.T) {
+func TestValidateResearch_NegativeMaxIterations(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "gpt-4",
-			BaseURL: "https://api.openai.com/v1",
-			APIKey:  "sk-abc123def456",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  -1,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
+	rc := &config.ResearchConfig{
+		Topic:                     "AI research",
+		MaxResearcherIterations:   -1,
+		MaxConcurrentResearchers: 3,
+		ResultsDirectory:          "/tmp/results",
 	}
 
-	err := cfg.Validate()
+	err := rc.Validate()
 	assertErrContains(t, err, "MAX_RESEARCHER_ITERATIONS")
 }
 
-// Scenario: Validate fails when MAX_CONCURRENT_RESEARCHERS is zero
+// Scenario: ValidateResearch fails when MAX_CONCURRENT_RESEARCHERS is zero
 //
-//	Given a Config with MAX_CONCURRENT_RESEARCHERS = 0
-//	When Validate is called
+//	Given a ResearchConfig with MAX_CONCURRENT_RESEARCHERS = 0
+//	When ValidateResearch is called
 //	Then error mentions "MAX_CONCURRENT_RESEARCHERS"
-func TestValidate_ZeroMaxConcurrent(t *testing.T) {
+func TestValidateResearch_ZeroMaxConcurrent(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "gpt-4",
-			BaseURL: "https://api.openai.com/v1",
-			APIKey:  "sk-abc123def456",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 0,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
+	rc := &config.ResearchConfig{
+		Topic:                     "AI research",
+		MaxResearcherIterations:   15,
+		MaxConcurrentResearchers: 0,
+		ResultsDirectory:          "/tmp/results",
 	}
 
-	err := cfg.Validate()
+	err := rc.Validate()
 	assertErrContains(t, err, "MAX_CONCURRENT_RESEARCHERS")
 }
 
-// Scenario: Validate fails when RESULTS_DIRECTORY is empty
+// Scenario: ValidateResearch fails when RESULTS_DIRECTORY is empty
 //
-//	Given a Config with empty RESULTS_DIRECTORY
-//	When Validate is called
+//	Given a ResearchConfig with empty RESULTS_DIRECTORY
+//	When ValidateResearch is called
 //	Then error mentions "RESULTS_DIRECTORY"
-func TestValidate_EmptyResultsDir(t *testing.T) {
+func TestValidateResearch_EmptyResultsDir(t *testing.T) {
 	t.Parallel()
 
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "gpt-4",
-			BaseURL: "https://api.openai.com/v1",
-			APIKey:  "sk-abc123def456",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "",
-			ResultDirectory:          "/tmp/j",
-		},
+	rc := &config.ResearchConfig{
+		Topic:                     "AI research",
+		MaxResearcherIterations:   15,
+		MaxConcurrentResearchers: 3,
+		ResultsDirectory:          "",
 	}
 
-	err := cfg.Validate()
+	err := rc.Validate()
 	assertErrContains(t, err, "RESULTS_DIRECTORY")
-}
-
-// Scenario: Validate fails when RESULT_DIRECTORY is empty
-//
-//	Given a Config with empty RESULT_DIRECTORY
-//	When Validate is called
-//	Then error mentions "RESULT_DIRECTORY"
-func TestValidate_EmptyResultDir(t *testing.T) {
-	t.Parallel()
-
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "gpt-4",
-			BaseURL: "https://api.openai.com/v1",
-			APIKey:  "sk-abc123def456",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-sk-xyz789",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "",
-		},
-	}
-
-	err := cfg.Validate()
-	assertErrContains(t, err, "RESULT_DIRECTORY")
 }
 
 // ─────────────────────────────────────────────────────────────
 // Gherkin: String
 // ─────────────────────────────────────────────────────────────
 
-// Scenario: String includes all field values and labels
+// Scenario: String masks API keys
 //
 //	Given a Config with valid API keys
 //	When String() is called
-//	Then output contains all values and labels
-func TestString_NoMask(t *testing.T) {
+//	Then output contains masked keys
+func TestString_MaskAPIKeys(t *testing.T) {
 	t.Parallel()
 
 	cfg := &config.Config{
@@ -555,84 +528,13 @@ func TestString_NoMask(t *testing.T) {
 			APIKey:  "sk-abc123def456",
 		},
 		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-key-xyz789abc123",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "DeepResearch",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
+			TavilyAPIKey: "tv-sk-xyz789",
 		},
 	}
 
 	out := cfg.String()
-	assertContains(t, out, "gpt-4")
-	assertContains(t, out, "https://api.openai.com/v1")
-	assertContains(t, out, "Configuration:")
-	assertContains(t, out, "DeepResearch")
-}
-
-// Scenario: String masks short API keys
-//
-//	Given a Config with short API keys (<= 8 chars)
-//	When String() is called
-//	Then output shows "***"
-func TestString_MaskShortKey(t *testing.T) {
-	t.Parallel()
-
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "test",
-			BaseURL: "https://test",
-			APIKey:  "short",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "shortkey",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "topic",
-			MaxResearcherIterations:  1,
-			MaxConcurrentResearchers: 1,
-			ResultsDirectory:         "/tmp",
-			ResultDirectory:          "/tmp",
-		},
-	}
-
-	out := cfg.String()
-	assertContains(t, out, "***")
-	assertNotContains(t, out, "short")
-}
-
-// Scenario: String masks long API keys
-//
-//	Given a Config with long API keys (> 8 chars)
-//	When String() is called
-//	Then output shows key[:4] + "..." + key[len-4:]
-func TestString_MaskLongKey(t *testing.T) {
-	t.Parallel()
-
-	cfg := &config.Config{
-		LLM: config.LLMConfig{
-			Model:   "test",
-			BaseURL: "https://test",
-			APIKey:  "sk-my-long-api-key-12345",
-		},
-		SearchEngine: config.SearchEngineConfig{
-			TavilyAPIKey: "tv-api-key-98765",
-		},
-		Research: config.ResearchConfig{
-			Topic:                    "topic",
-			MaxResearcherIterations:  1,
-			MaxConcurrentResearchers: 1,
-			ResultsDirectory:         "/tmp",
-			ResultDirectory:          "/tmp",
-		},
-	}
-
-	out := cfg.String()
-	assertContains(t, out, "sk-m...2345")
-	assertContains(t, out, "tv-a...8765")
+	assertContains(t, out, "sk-a...f456")
+	assertContains(t, out, "tv-s...z789")
 }
 
 // Scenario: String includes all labels
@@ -652,26 +554,83 @@ func TestString_AllLabels(t *testing.T) {
 		SearchEngine: config.SearchEngineConfig{
 			TavilyAPIKey: "tv-sk-xyz789",
 		},
-		Research: config.ResearchConfig{
-			Topic:                    "AI research",
-			MaxResearcherIterations:  5,
-			MaxConcurrentResearchers: 3,
-			ResultsDirectory:         "/tmp/r",
-			ResultDirectory:          "/tmp/j",
-		},
 	}
 
 	out := cfg.String()
 	labels := []string{
 		"Configuration:", "LLM:", "Model:", "Base URL:", "API Key:",
-		"Search Engine:", "Tavily API Key:", "Research:", "Topic:",
-		"Max Researcher Iterations:", "Max Concurrent Researchers:",
-		"Results Directory:", "Result Directory:",
+		"Search Engine:", "Tavily API Key:",
 	}
 	for _, label := range labels {
 		if !strings.Contains(out, label) {
 			t.Errorf("missing label %q", label)
 		}
+	}
+}
+
+// Scenario: ResearchString includes all research fields
+//
+//	Given a ResearchConfig with all fields populated
+//	When String() is called
+//	Then output includes every research field
+func TestResearchString_AllFields(t *testing.T) {
+	t.Parallel()
+
+	rc := &config.ResearchConfig{
+		Topic:                     "AI research",
+		MaxResearcherIterations:   15,
+		MaxConcurrentResearchers: 3,
+		ResultsDirectory:          "/tmp/results",
+	}
+
+	out := rc.String()
+	labels := []string{
+		"Research:", "Topic:", "Max Researcher Iterations:",
+		"Max Concurrent Researchers:", "Results Directory:",
+	}
+	for _, label := range labels {
+		if !strings.Contains(out, label) {
+			t.Errorf("missing label %q", label)
+		}
+	}
+}
+
+// ─────────────────────────────────────────────────────────────
+// Gherkin: ResolveConfigPath
+// ─────────────────────────────────────────────────────────────
+
+// Scenario: ResolveConfigPath returns empty when env var is not set
+//
+//	Given DEEP_RESEARCH_CONFIG env var is not set
+//	When ResolveConfigPath is called
+//	Then empty string is returned
+func TestResolveConfigPath_Empty(t *testing.T) {
+	t.Parallel()
+
+	// Ensure env var is not set
+	os.Unsetenv("DEEP_RESEARCH_CONFIG")
+	path := config.ResolveConfigPath()
+
+	if path != "" {
+		t.Fatalf("want empty, got %q", path)
+	}
+}
+
+// Scenario: ResolveConfigPath returns env var value when set
+//
+//	Given DEEP_RESEARCH_CONFIG env var is set
+//	When ResolveConfigPath is called
+//	Then env var value is returned
+func TestResolveConfigPath_WithEnvVar(t *testing.T) {
+	t.Parallel()
+
+	os.Setenv("DEEP_RESEARCH_CONFIG", "/tmp/test-config.toml")
+	defer os.Unsetenv("DEEP_RESEARCH_CONFIG")
+
+	path := config.ResolveConfigPath()
+
+	if path != "/tmp/test-config.toml" {
+		t.Fatalf("want /tmp/test-config.toml, got %q", path)
 	}
 }
 
