@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -21,30 +22,29 @@ type SearchEngineConfig struct {
 
 // ResearchConfig holds the research-specific configuration settings
 type ResearchConfig struct {
-	Topic                   string
-	MaxResearcherIterations int
+	Topic                    string
+	MaxResearcherIterations  int
 	MaxConcurrentResearchers int
-	ResultsDirectory        string
-	ResultDirectory         string
+	ResultsDirectory         string
 }
 
 // Config is the top-level configuration structure
 type Config struct {
 	LLM          LLMConfig
 	SearchEngine SearchEngineConfig
-	Research     ResearchConfig
 }
 
-// LoadConfig reads and parses the configuration file from the given path using Viper
+// LoadConfig reads and parses the configuration file from the given path using Viper.
+// Loads only LLM and search_engine sections — research is separate.
 func LoadConfig(filePath string) (*Config, error) {
 	v := viper.New()
 	v.SetConfigFile(filePath)
-	
+
 	if err := v.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
 
-	config := &Config{
+	cfg := &Config{
 		LLM: LLMConfig{
 			Model:   v.GetString("llm.MODEL"),
 			BaseURL: v.GetString("llm.BASE_URL"),
@@ -53,19 +53,41 @@ func LoadConfig(filePath string) (*Config, error) {
 		SearchEngine: SearchEngineConfig{
 			TavilyAPIKey: v.GetString("search_engine.TAVILY_API_KEY"),
 		},
-		Research: ResearchConfig{
-			Topic:                   v.GetString("research.TOPIC"),
-			MaxResearcherIterations: v.GetInt("research.MAX_RESEARCHER_ITERATIONS"),
-			MaxConcurrentResearchers: v.GetInt("research.MAX_CONCURRENT_RESEARCHERS"),
-			ResultsDirectory:        v.GetString("research.RESULTS_DIRECTORY"),
-			ResultDirectory:         v.GetString("research.RESULT_DIRECTORY"),
-		},
 	}
 
-	return config, nil
+	return cfg, nil
 }
 
-// Validate checks if the configuration has all required fields with valid values
+// LoadResearch reads and parses the research configuration file from the given path using Viper.
+func LoadResearch(filePath string) (*ResearchConfig, error) {
+	v := viper.New()
+	v.SetConfigFile(filePath)
+
+	if err := v.ReadInConfig(); err != nil {
+		return nil, fmt.Errorf("failed to read research file: %w", err)
+	}
+
+	cfg := &ResearchConfig{
+		Topic:                    v.GetString("TOPIC"),
+		MaxResearcherIterations:  v.GetInt("MAX_RESEARCHER_ITERATIONS"),
+		MaxConcurrentResearchers: v.GetInt("MAX_CONCURRENT_RESEARCHERS"),
+		ResultsDirectory:         v.GetString("RESULTS_DIRECTORY"),
+	}
+
+	return cfg, nil
+}
+
+// ResolveConfigPath returns the configuration file path from env var or returns empty string.
+// Per ADR-002: $DEEP_RESEARCH_CONFIG env var takes precedence.
+func ResolveConfigPath() string {
+	if path := os.Getenv("DEEP_RESEARCH_CONFIG"); path != "" {
+		return path
+	}
+	return ""
+}
+
+// ValidateConfig checks if the configuration has all required fields with valid values.
+// Only validates LLM and SearchEngine sections.
 func (c *Config) Validate() error {
 	// Validate LLM config
 	if c.LLM.Model == "" {
@@ -77,27 +99,28 @@ func (c *Config) Validate() error {
 	if c.LLM.APIKey == "" || strings.Contains(c.LLM.APIKey, "<your-") {
 		return fmt.Errorf("API_KEY is required and must be set (not a placeholder)")
 	}
-	
+
 	// Validate SearchEngine config
 	if c.SearchEngine.TavilyAPIKey == "" || strings.Contains(c.SearchEngine.TavilyAPIKey, "<your-") {
 		return fmt.Errorf("TAVILY_API_KEY is required and must be set (not a placeholder)")
 	}
 
-	// Validate Research config
-	if c.Research.Topic == "" {
+	return nil
+}
+
+// ValidateResearch checks if the research configuration has all required fields.
+func (rc *ResearchConfig) Validate() error {
+	if rc.Topic == "" {
 		return fmt.Errorf("TOPIC is required in research configuration")
 	}
-	if c.Research.MaxResearcherIterations <= 0 {
+	if rc.MaxResearcherIterations <= 0 {
 		return fmt.Errorf("MAX_RESEARCHER_ITERATIONS must be greater than 0")
 	}
-	if c.Research.MaxConcurrentResearchers <= 0 {
+	if rc.MaxConcurrentResearchers <= 0 {
 		return fmt.Errorf("MAX_CONCURRENT_RESEARCHERS must be greater than 0")
 	}
-	if c.Research.ResultsDirectory == "" {
+	if rc.ResultsDirectory == "" {
 		return fmt.Errorf("RESULTS_DIRECTORY is required in research configuration")
-	}
-	if c.Research.ResultDirectory == "" {
-		return fmt.Errorf("RESULT_DIRECTORY is required in research configuration")
 	}
 
 	return nil
@@ -112,22 +135,26 @@ func (c *Config) String() string {
 			"    Base URL: %s\n"+
 			"    API Key: %s\n"+
 			"  Search Engine:\n"+
-			"    Tavily API Key: %s\n"+
-			"  Research:\n"+
-			"    Topic: %s\n"+
-			"    Max Researcher Iterations: %d\n"+
-			"    Max Concurrent Researchers: %d\n"+
-			"    Results Directory: %s\n"+
-			"    Result Directory: %s\n",
+			"    Tavily API Key: %s\n",
 		c.LLM.Model,
 		c.LLM.BaseURL,
 		maskAPIKey(c.LLM.APIKey),
 		maskAPIKey(c.SearchEngine.TavilyAPIKey),
-		c.Research.Topic,
-		c.Research.MaxResearcherIterations,
-		c.Research.MaxConcurrentResearchers,
-		c.Research.ResultsDirectory,
-		c.Research.ResultDirectory,
+	)
+}
+
+// ResearchString returns a formatted string representation of the research configuration
+func (rc *ResearchConfig) String() string {
+	return fmt.Sprintf(
+		"Research:\n"+
+			"  Topic: %s\n"+
+			"  Max Researcher Iterations: %d\n"+
+			"  Max Concurrent Researchers: %d\n"+
+			"  Results Directory: %s\n",
+		rc.Topic,
+		rc.MaxResearcherIterations,
+		rc.MaxConcurrentResearchers,
+		rc.ResultsDirectory,
 	)
 }
 
