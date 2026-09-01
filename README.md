@@ -35,7 +35,7 @@ cd DeepResearchTerminal
 go mod download
 
 # Build the application
-go build -o deepresearch ./cmd/main.go
+go build -o deepresearch ./cmd/ 
 ```
 
 ## Configuration
@@ -74,6 +74,9 @@ concurrent_researchers = 3
 ### Basic Usage
 
 ```bash
+# Display help information
+./deepresearch --help
+
 # Run with default configuration file (configuration.toml)
 ./deepresearch
 
@@ -85,7 +88,16 @@ concurrent_researchers = 3
 
 | Flag | Description |
 |------|-------------|
-| `-config` | Path to configuration file (default: `configuration.toml`) |
+| `--config <path>` | Path to configuration file (default: `./configuration.toml`) |
+| `-c <path>` | Shorthand for `--config` |
+| `--research-config <path>` | Path to research configuration file (default: `./research.toml`) |
+| `--help` | Display this help message |
+
+### Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `DEEP_RESEARCH_CONFIG` | Path to configuration file (takes precedence over `--config` flag) |
 
 ## Architecture
 
