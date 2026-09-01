@@ -1,6 +1,7 @@
 package results_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -395,6 +396,94 @@ func TestWriteResults_SkipIfExists(t *testing.T) {
 	}
 	if string(content) != "existing content" {
 		t.Fatalf("want 'existing content', got %q", string(content))
+	}
+}
+
+// Scenario: SaveSearchResponse writes response JSON and verifies values
+//
+//  Given a response loaded from example_data/response.json
+//  When SaveSearchResponse is called
+//  Then search_response.json is written with correct query, results, and usage
+func TestSaveSearchResponse_WithExampleData(t *testing.T) {
+	t.Parallel()
+
+	// Load response from example_data
+	exampleDataPath := filepath.Join("..", "example_data", "response.json")
+	data, err := os.ReadFile(exampleDataPath)
+	if err != nil {
+		t.Fatalf("failed to read example data: %v", err)
+	}
+
+	var expectedResponse tools.TavilySearchResponse
+	if err := json.Unmarshal(data, &expectedResponse); err != nil {
+		t.Fatalf("failed to unmarshal response: %v", err)
+	}
+
+	// Verify response loaded correctly
+	if len(expectedResponse.Results) == 0 {
+		t.Fatal("want at least one result in example response")
+	}
+
+	// Save response
+	outputDir := t.TempDir()
+	filePath, err := results.SaveSearchResponse(&expectedResponse, outputDir)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Verify file exists
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		t.Fatalf("response file not written: %s", filePath)
+	}
+
+	// Read and parse the written file
+	writtenData, err := os.ReadFile(filePath)
+	if err != nil {
+		t.Fatalf("failed to read response file: %v", err)
+	}
+
+	var actualResponse tools.TavilySearchResponse
+	if err := json.Unmarshal(writtenData, &actualResponse); err != nil {
+		t.Fatalf("failed to unmarshal written response: %v", err)
+	}
+
+	// Verify query matches
+	if actualResponse.Query != expectedResponse.Query {
+		t.Errorf("query mismatch: got %q, want %q", actualResponse.Query, expectedResponse.Query)
+	}
+
+	// Verify results count
+	if len(actualResponse.Results) != len(expectedResponse.Results) {
+		t.Errorf("results count mismatch: got %d, want %d", len(actualResponse.Results), len(expectedResponse.Results))
+	}
+
+	// Verify each result has correct title, score, URL
+	for i, expectedResult := range expectedResponse.Results {
+		if i >= len(actualResponse.Results) {
+			break
+		}
+		actualResult := actualResponse.Results[i]
+
+		if actualResult.Title != expectedResult.Title {
+			t.Errorf("result[%d].title mismatch: got %q, want %q", i, actualResult.Title, expectedResult.Title)
+		}
+
+		if actualResult.Score != expectedResult.Score {
+			t.Errorf("result[%d].score mismatch: got %v, want %v", i, actualResult.Score, expectedResult.Score)
+		}
+
+		if actualResult.URL != expectedResult.URL {
+			t.Errorf("result[%d].url mismatch: got %q, want %q", i, actualResult.URL, expectedResult.URL)
+		}
+
+		if actualResult.Content != expectedResult.Content {
+			t.Errorf("result[%d].content mismatch: got %q, want %q", i, actualResult.Content, expectedResult.Content)
+		}
+	}
+
+	// Verify usage is present
+	if actualResponse.Usage == nil {
+		t.Error("want usage to be present")
 	}
 }
 
