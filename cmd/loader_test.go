@@ -27,7 +27,7 @@ func TestLoadResearchConfig_MissingFilePrompts(t *testing.T) {
 // and bypasses prompting when the file exists.
 func TestLoadResearchConfig_FlagLoadsConfig(t *testing.T) {
 	// Use the example config which exists in the repo
-	_, err := loadResearchConfig([]string{"--research-config", "../example_data/example.configuration.toml"}, &mockPrompter{})
+	_, err := loadResearchConfig([]string{"--research-config", "../example_data/.example.configuration.toml"}, &mockPrompter{})
 	// This should fail validation because API keys are placeholders
 	if err == nil {
 		t.Fatal("expected validation error for placeholder API keys")
