@@ -30,16 +30,11 @@ func loadConfigFromEnvOrFlag(args []string) (*config.Config, error) {
 }
 
 // loadOrPrompt wraps a loader: on error, falls back to prompting.
-func loadOrPrompt(path string, p Prompter) (*config.ResearchConfig, error) {
+func loadOrPromptAndValidate(path string, p Prompter) (*config.ResearchConfig, error) {
 	cfg, err := config.LoadResearch(path)
 	if err != nil {
 		return promptForResearchConfig(p)
 	}
-	return cfg, nil
-}
-
-// validateOrPrompt validates a config: on error, falls back to prompting.
-func validateOrPrompt(cfg *config.ResearchConfig, p Prompter) (*config.ResearchConfig, error) {
 	if err := cfg.Validate(); err != nil {
 		return promptForResearchConfig(p)
 	}
@@ -51,19 +46,8 @@ func loadResearchConfig(args []string, p Prompter) (*config.ResearchConfig, erro
 	// Check for --research-config flag
 	for i, arg := range args {
 		if arg == "--research-config" && i+1 < len(args) {
-			cfg, err := loadOrPrompt(args[i+1], p)
-			if err != nil {
-				return nil, err
-			}
-			return validateOrPrompt(cfg, p)
+			return loadOrPromptAndValidate(args[i+1], p)
 		}
 	}
-
-	// Fall back to ./research.toml
-	cfg, err := loadOrPrompt(defaultResearchPath, p)
-	if err != nil {
-		return nil, err
-	}
-
-	return validateOrPrompt(cfg, p)
+	return loadOrPromptAndValidate(defaultResearchPath, p)
 }
