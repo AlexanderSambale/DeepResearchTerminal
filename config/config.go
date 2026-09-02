@@ -68,10 +68,10 @@ func LoadResearch(filePath string) (*ResearchConfig, error) {
 	}
 
 	cfg := &ResearchConfig{
-		Topic:                    v.GetString("TOPIC"),
-		MaxResearcherIterations:  v.GetInt("MAX_RESEARCHER_ITERATIONS"),
-		MaxConcurrentResearchers: v.GetInt("MAX_CONCURRENT_RESEARCHERS"),
-		ResultsDirectory:         v.GetString("RESULTS_DIRECTORY"),
+		Topic:                    v.GetString("research.TOPIC"),
+		MaxResearcherIterations:  v.GetInt("research.MAX_RESEARCHER_ITERATIONS"),
+		MaxConcurrentResearchers: v.GetInt("research.MAX_CONCURRENT_RESEARCHERS"),
+		ResultsDirectory:         v.GetString("research.RESULTS_DIRECTORY"),
 	}
 
 	return cfg, nil
