@@ -34,7 +34,14 @@ func loadResearchConfig(args []string, p Prompter) (*config.ResearchConfig, erro
 	// Check for --research-config flag
 	for i, arg := range args {
 		if arg == "--research-config" && i+1 < len(args) {
-			return config.LoadResearch(args[i+1])
+			cfg, err := config.LoadResearch(args[i+1])
+			if err != nil {
+				return nil, err
+			}
+			if err := cfg.Validate(); err != nil {
+				return promptForResearchConfig(p)
+			}
+			return cfg, nil
 		}
 	}
 
