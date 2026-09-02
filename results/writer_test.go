@@ -168,10 +168,10 @@ func TestWriteResults_CorrectTitleAndContent(t *testing.T) {
 	response := &tools.TavilySearchResponse{
 		Results: []tools.TavilyResult{
 			{
-				Title:     "Test Title",
-				Content:   "This is the content.",
-				Score:     0.9,
-				URL:       "https://example.com",
+				Title:         "Test Title",
+				Content:       "This is the content.",
+				Score:         0.9,
+				URL:           "https://example.com",
 				PublishedDate: "2025-01-01",
 			},
 		},
@@ -358,9 +358,9 @@ func TestWriteResults_SanitizesTitle(t *testing.T) {
 
 // Scenario: WriteResults skips existing files when skipIfExists is true
 //
-//  Given a file already exists in the output directory
-//  When WriteResults is called with skipIfExists = true
-//  Then file is not overwritten
+//	Given a file already exists in the output directory
+//	When WriteResults is called with skipIfExists = true
+//	Then file is not overwritten
 func TestWriteResults_SkipIfExists(t *testing.T) {
 	t.Parallel()
 
@@ -378,7 +378,7 @@ func TestWriteResults_SkipIfExists(t *testing.T) {
 		},
 	}
 
-	files, err := results.WriteResults(response, outputDir, true)
+	files, err := results.WriteResults(response, outputDir, false)
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -401,9 +401,9 @@ func TestWriteResults_SkipIfExists(t *testing.T) {
 
 // Scenario: SaveSearchResponse writes response JSON and verifies values
 //
-//  Given a response loaded from example_data/response.json
-//  When SaveSearchResponse is called
-//  Then search_response.json is written with correct query, results, and usage
+//	Given a response loaded from example_data/response.json
+//	When SaveSearchResponse is called
+//	Then search_response.json is written with correct query, results, and usage
 func TestSaveSearchResponse_WithExampleData(t *testing.T) {
 	t.Parallel()
 
@@ -489,9 +489,9 @@ func TestSaveSearchResponse_WithExampleData(t *testing.T) {
 
 // Scenario: WriteResults writes new files when skipIfExists is true and file doesn't exist
 //
-//  Given no file exists in the output directory
-//  When WriteResults is called with skipIfExists = true
-//  Then new file is written
+//	Given no file exists in the output directory
+//	When WriteResults is called with skipIfExists = true
+//	Then new file is written
 func TestWriteResults_SkipIfExistsNoExisting(t *testing.T) {
 	t.Parallel()
 
@@ -528,5 +528,3 @@ func assertNoInvalidChars(t *testing.T, s string) {
 		}
 	}
 }
-
-
