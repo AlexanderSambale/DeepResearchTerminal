@@ -21,11 +21,11 @@ type SearchEngineConfig struct {
 
 // ResearchConfig holds the research-specific configuration settings
 type ResearchConfig struct {
-	Topic                   string
-	MaxResearcherIterations int
+	Topic                    string
+	MaxResearcherIterations  int
 	MaxConcurrentResearchers int
-	ResultsDirectory        string
-	ResultDirectory         string
+	ResultsDirectory         string
+	ResultDirectory          string
 }
 
 // Config is the top-level configuration structure
@@ -35,11 +35,47 @@ type Config struct {
 	Research     ResearchConfig
 }
 
-// LoadConfig reads and parses the configuration file from the given path using Viper
+// Default configuration values applied when the config file omits a key.
+const (
+	DefaultModel         = "swift-qwen4"
+	DefaultBaseURL       = "https://ollama.thinkstation"
+	DefaultMaxIterations = 15
+	DefaultMaxConcurrent = 3
+	DefaultResultsDir    = "./results"
+)
+
+// DefaultValues returns the default configuration values applied when the
+// configuration file omits a key. Keys are viper keys (matched case-insensitively).
+func DefaultValues() map[string]any {
+	return map[string]any{
+		"llm.model":                           DefaultModel,
+		"llm.base_url":                        DefaultBaseURL,
+		"research.max_researcher_iterations":  DefaultMaxIterations,
+		"research.max_concurrent_researchers": DefaultMaxConcurrent,
+		"research.results_directory":          DefaultResultsDir,
+	}
+}
+
+// LoadConfig reads and parses the configuration file from the given path using Viper.
+// No defaults are applied; omitted keys stay zero valued.
 func LoadConfig(filePath string) (*Config, error) {
+	return loadConfig(filePath, nil)
+}
+
+// LoadConfigWithDefaults reads and parses the configuration file, filling keys the
+// file does not define from defaults. File values win over defaults.
+func LoadConfigWithDefaults(filePath string, defaults map[string]any) (*Config, error) {
+	return loadConfig(filePath, defaults)
+}
+
+func loadConfig(filePath string, defaults map[string]any) (*Config, error) {
 	v := viper.New()
 	v.SetConfigFile(filePath)
-	
+
+	for key, value := range defaults {
+		v.SetDefault(key, value)
+	}
+
 	if err := v.ReadInConfig(); err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
@@ -54,11 +90,11 @@ func LoadConfig(filePath string) (*Config, error) {
 			TavilyAPIKey: v.GetString("search_engine.TAVILY_API_KEY"),
 		},
 		Research: ResearchConfig{
-			Topic:                   v.GetString("research.TOPIC"),
-			MaxResearcherIterations: v.GetInt("research.MAX_RESEARCHER_ITERATIONS"),
+			Topic:                    v.GetString("research.TOPIC"),
+			MaxResearcherIterations:  v.GetInt("research.MAX_RESEARCHER_ITERATIONS"),
 			MaxConcurrentResearchers: v.GetInt("research.MAX_CONCURRENT_RESEARCHERS"),
-			ResultsDirectory:        v.GetString("research.RESULTS_DIRECTORY"),
-			ResultDirectory:         v.GetString("research.RESULT_DIRECTORY"),
+			ResultsDirectory:         v.GetString("research.RESULTS_DIRECTORY"),
+			ResultDirectory:          v.GetString("research.RESULT_DIRECTORY"),
 		},
 	}
 
@@ -77,7 +113,7 @@ func (c *Config) Validate() error {
 	if c.LLM.APIKey == "" || strings.Contains(c.LLM.APIKey, "<your-") {
 		return fmt.Errorf("API_KEY is required and must be set (not a placeholder)")
 	}
-	
+
 	// Validate SearchEngine config
 	if c.SearchEngine.TavilyAPIKey == "" || strings.Contains(c.SearchEngine.TavilyAPIKey, "<your-") {
 		return fmt.Errorf("TAVILY_API_KEY is required and must be set (not a placeholder)")

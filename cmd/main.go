@@ -16,80 +16,74 @@ const (
 )
 
 func main() {
-	// Initialize Viper instance (best practice: use instance instead of global singleton)
-	v := viper.New()
+	v := setupFlags()
+	handleInfoFlags(v)
+	cfg := loadAndValidateConfig(v)
 
-	// Set default values for configuration
-	v.SetDefault("config", "./configuration.toml")
-	v.SetDefault("llm.model", "glm-4.7")
-	v.SetDefault("llm.base_url", "https://chat-ai.academiccloud.de/v1")
-	v.SetDefault("research.max_researcher_iterations", 15)
-	v.SetDefault("research.max_concurrent_researchers", 3)
-	v.SetDefault("research.results_directory", "./results")
+	fmt.Println(cfg.String())
+	fmt.Println("Configuration loaded and validated successfully!")
+}
 
-	// Define command-line flags using pflag
+// setupFlags registers command-line flags, parses them, and binds them to a
+// fresh Viper instance, which is returned for config resolution.
+func setupFlags() *viper.Viper {
 	// Configuration file
 	pflag.StringP("config", "c", "./configuration.toml", "Path to the configuration file")
-	
+
 	// LLM settings
 	pflag.String("llm-model", "", "LLM model to use (overrides config file)")
 	pflag.String("llm-base-url", "", "LLM API base URL (overrides config file)")
 	pflag.String("llm-api-key", "", "LLM API key (overrides config file)")
-	
+
 	// Search engine settings
 	pflag.String("tavily-api-key", "", "Tavily API key for web search (overrides config file)")
-	
+
 	// Research settings
 	pflag.String("topic", "", "Research topic (overrides config file)")
 	pflag.Int("max-iterations", 0, "Maximum researcher iterations (overrides config file)")
 	pflag.Int("max-concurrent", 0, "Maximum concurrent researchers (overrides config file)")
 	pflag.String("results-dir", "", "Results directory path (overrides config file)")
 	pflag.String("result-dir", "", "Result directory name (overrides config file)")
-	
+
 	// General flags
 	pflag.BoolP("version", "v", false, "Show version information")
 	pflag.BoolP("help", "h", false, "Show help information")
-	
-	// Parse command-line flags
+
 	pflag.Parse()
 
-	// Bind pflag to Viper
+	v := viper.New()
 	if err := v.BindPFlags(pflag.CommandLine); err != nil {
 		log.Fatalf("Error binding flags: %v", err)
 	}
+	return v
+}
 
-	// Handle help flag
+// handleInfoFlags exits after printing help or version info when requested.
+func handleInfoFlags(v *viper.Viper) {
 	if v.GetBool("help") {
 		printHelp()
 		os.Exit(0)
 	}
-
-	// Handle version flag
 	if v.GetBool("version") {
 		fmt.Printf("DeepResearchTerminal v%s\n", version)
 		os.Exit(0)
 	}
+}
 
-	// Get config path from flags
-	configPath := v.GetString("config")
-
-	// Load configuration from file
-	cfg, err := config.LoadConfig(configPath)
+// loadAndValidateConfig loads the config file, applies flag overrides, and
+// validates the result, exiting on any failure.
+func loadAndValidateConfig(v *viper.Viper) *config.Config {
+	cfg, err := config.LoadConfigWithDefaults(v.GetString("config"), config.DefaultValues())
 	if err != nil {
 		log.Fatalf("Error loading configuration: %v", err)
 	}
 
-	// Override configuration with command-line flags if provided
 	overrideConfigFromFlags(v, cfg)
 
-	// Validate configuration
 	if err := cfg.Validate(); err != nil {
 		log.Fatalf("Configuration validation failed: %v", err)
 	}
-
-	// Print configuration
-	fmt.Println(cfg.String())
-	fmt.Println("Configuration loaded and validated successfully!")
+	return cfg
 }
 
 // overrideConfigFromFlags overrides configuration values with command-line flags
@@ -104,12 +98,12 @@ func overrideConfigFromFlags(v *viper.Viper, cfg *config.Config) {
 	if v.IsSet("llm-api-key") && v.GetString("llm-api-key") != "" {
 		cfg.LLM.APIKey = v.GetString("llm-api-key")
 	}
-	
+
 	// Override search engine settings
 	if v.IsSet("tavily-api-key") && v.GetString("tavily-api-key") != "" {
 		cfg.SearchEngine.TavilyAPIKey = v.GetString("tavily-api-key")
 	}
-	
+
 	// Override research settings
 	if v.IsSet("topic") && v.GetString("topic") != "" {
 		cfg.Research.Topic = v.GetString("topic")
