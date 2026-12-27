@@ -676,6 +676,89 @@ func TestString_AllLabels(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// Gherkin: LoadConfigWithDefaults
+// ─────────────────────────────────────────────────────────────
+
+// Scenario: LoadConfigWithDefaults fills keys the file omits
+//
+//	Given a config file that omits llm and most research keys
+//	When LoadConfigWithDefaults is called with DefaultValues
+//	Then omitted fields take their default values
+func TestLoadConfigWithDefaults_AppliesDefaults(t *testing.T) {
+	t.Parallel()
+
+	yaml := `
+research:
+  TOPIC: "quantum computing"
+  RESULT_DIRECTORY: "qc"
+`
+	path := writeTempConfig(t, yaml)
+
+	cfg, err := config.LoadConfigWithDefaults(path, config.DefaultValues())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertEqStr(t, "LLM.Model", cfg.LLM.Model, config.DefaultModel)
+	assertEqStr(t, "LLM.BaseURL", cfg.LLM.BaseURL, config.DefaultBaseURL)
+	assertEqInt(t, "Research.MaxResearcherIterations", cfg.Research.MaxResearcherIterations, config.DefaultMaxIterations)
+	assertEqInt(t, "Research.MaxConcurrentResearchers", cfg.Research.MaxConcurrentResearchers, config.DefaultMaxConcurrent)
+	assertEqStr(t, "Research.ResultsDirectory", cfg.Research.ResultsDirectory, config.DefaultResultsDir)
+	assertEqStr(t, "Research.Topic", cfg.Research.Topic, "quantum computing")
+	assertEqStr(t, "Research.ResultDirectory", cfg.Research.ResultDirectory, "qc")
+}
+
+// Scenario: LoadConfigWithDefaults lets the file win over defaults
+//
+//	Given a config file that defines a key also present in the defaults
+//	When LoadConfigWithDefaults is called
+//	Then the file value is used, not the default
+func TestLoadConfigWithDefaults_FileOverridesDefaults(t *testing.T) {
+	t.Parallel()
+
+	yaml := `
+llm:
+  MODEL: "gpt-4"
+research:
+  TOPIC: "t"
+  MAX_RESEARCHER_ITERATIONS: 7
+`
+	path := writeTempConfig(t, yaml)
+
+	cfg, err := config.LoadConfigWithDefaults(path, config.DefaultValues())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertEqStr(t, "LLM.Model", cfg.LLM.Model, "gpt-4")
+	assertEqInt(t, "Research.MaxResearcherIterations", cfg.Research.MaxResearcherIterations, 7)
+}
+
+// Scenario: LoadConfig applies no defaults
+//
+//	Given a config file that omits keys
+//	When LoadConfig is called
+//	Then omitted fields stay zero valued
+func TestLoadConfig_NoDefaultsApplied(t *testing.T) {
+	t.Parallel()
+
+	yaml := `
+research:
+  TOPIC: "t"
+`
+	path := writeTempConfig(t, yaml)
+
+	cfg, err := config.LoadConfig(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assertEqStr(t, "LLM.Model", cfg.LLM.Model, "")
+	assertEqInt(t, "Research.MaxResearcherIterations", cfg.Research.MaxResearcherIterations, 0)
+	assertEqStr(t, "Research.ResultsDirectory", cfg.Research.ResultsDirectory, "")
+}
+
+// ─────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────
 
