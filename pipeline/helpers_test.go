@@ -3,6 +3,7 @@ package pipeline_test
 import (
 	"os"
 	"path/filepath"
+	"testing"
 )
 
 // repoFixture is the recorded search response shipped with the repository.
@@ -26,14 +27,4 @@ func writeFixture(t *testing.T, content string) string {
 		t.Fatalf("write fixture: %v", err)
 	}
 	return path
-}
-
-// readFixture writes nothing; it reads a path for comparison in assertions.
-func readFixture(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	return string(data)
 }
