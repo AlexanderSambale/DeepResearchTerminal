@@ -101,8 +101,20 @@ func loadConfig(filePath string, defaults map[string]any) (*Config, error) {
 	return config, nil
 }
 
-// Validate checks if the configuration has all required fields with valid values
+// Validate checks if the configuration has all required fields with valid
+// values, including the API keys.
 func (c *Config) Validate() error {
+	return c.validate(true)
+}
+
+// ValidateMock checks every requirement except the API keys, which may be
+// empty or placeholders in mock mode.
+func (c *Config) ValidateMock() error {
+	return c.validate(false)
+}
+
+// validate checks the configuration; requireKeys gates the API-key checks.
+func (c *Config) validate(requireKeys bool) error {
 	// Validate LLM config
 	if c.LLM.Model == "" {
 		return fmt.Errorf("MODEL is required in llm configuration")
@@ -110,12 +122,12 @@ func (c *Config) Validate() error {
 	if c.LLM.BaseURL == "" {
 		return fmt.Errorf("BASE_URL is required in llm configuration")
 	}
-	if c.LLM.APIKey == "" || strings.Contains(c.LLM.APIKey, "<your-") {
+	if requireKeys && (c.LLM.APIKey == "" || strings.Contains(c.LLM.APIKey, "<your-")) {
 		return fmt.Errorf("API_KEY is required and must be set (not a placeholder)")
 	}
 
 	// Validate SearchEngine config
-	if c.SearchEngine.TavilyAPIKey == "" || strings.Contains(c.SearchEngine.TavilyAPIKey, "<your-") {
+	if requireKeys && (c.SearchEngine.TavilyAPIKey == "" || strings.Contains(c.SearchEngine.TavilyAPIKey, "<your-")) {
 		return fmt.Errorf("TAVILY_API_KEY is required and must be set (not a placeholder)")
 	}
 
