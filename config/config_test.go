@@ -759,6 +759,125 @@ research:
 }
 
 // ─────────────────────────────────────────────────────────────
+// Gherkin: ValidateMock
+// ─────────────────────────────────────────────────────────────
+
+// Scenario: ValidateMock accepts placeholder API keys
+//
+//	Given a config whose API keys are placeholders
+//	When ValidateMock is called
+//	Then nil error is returned
+func TestValidateMock_AcceptsPlaceholderKeys(t *testing.T) {
+	t.Parallel()
+
+	cfg := mockConfig()
+	cfg.LLM.APIKey = "<your-llm-key-here>"
+	cfg.SearchEngine.TavilyAPIKey = "<your-tavily-key-here>"
+
+	if err := cfg.ValidateMock(); err != nil {
+		t.Fatalf("want nil, got: %v", err)
+	}
+}
+
+// Scenario: ValidateMock accepts empty API keys
+//
+//	Given a config with empty API keys
+//	When ValidateMock is called
+//	Then nil error is returned
+func TestValidateMock_AcceptsEmptyKeys(t *testing.T) {
+	t.Parallel()
+
+	cfg := mockConfig()
+	cfg.LLM.APIKey = ""
+	cfg.SearchEngine.TavilyAPIKey = ""
+
+	if err := cfg.ValidateMock(); err != nil {
+		t.Fatalf("want nil, got: %v", err)
+	}
+}
+
+// Scenario: ValidateMock still rejects an empty TOPIC
+//
+//	Given a config with empty TOPIC
+//	When ValidateMock is called
+//	Then error mentions "TOPIC"
+func TestValidateMock_EmptyTopic(t *testing.T) {
+	t.Parallel()
+
+	cfg := mockConfig()
+	cfg.Research.Topic = ""
+
+	err := cfg.ValidateMock()
+	assertErrContains(t, err, "TOPIC")
+}
+
+// Scenario: ValidateMock still rejects empty directories
+//
+//	Given a config with empty RESULTS_DIRECTORY
+//	When ValidateMock is called
+//	Then error mentions "RESULTS_DIRECTORY"
+func TestValidateMock_EmptyResultsDir(t *testing.T) {
+	t.Parallel()
+
+	cfg := mockConfig()
+	cfg.Research.ResultsDirectory = ""
+
+	err := cfg.ValidateMock()
+	assertErrContains(t, err, "RESULTS_DIRECTORY")
+}
+
+// Scenario: ValidateMock still rejects zero iterations
+//
+//	Given a config with MAX_RESEARCHER_ITERATIONS = 0
+//	When ValidateMock is called
+//	Then error mentions "MAX_RESEARCHER_ITERATIONS"
+func TestValidateMock_ZeroIterations(t *testing.T) {
+	t.Parallel()
+
+	cfg := mockConfig()
+	cfg.Research.MaxResearcherIterations = 0
+
+	err := cfg.ValidateMock()
+	assertErrContains(t, err, "MAX_RESEARCHER_ITERATIONS")
+}
+
+// Scenario: ValidateMock still rejects a missing MODEL
+//
+//	Given a config with empty MODEL
+//	When ValidateMock is called
+//	Then error mentions "MODEL"
+func TestValidateMock_MissingModel(t *testing.T) {
+	t.Parallel()
+
+	cfg := mockConfig()
+	cfg.LLM.Model = ""
+
+	err := cfg.ValidateMock()
+	assertErrContains(t, err, "MODEL")
+}
+
+// mockConfig returns a valid config with non-secret fields populated.
+func mockConfig() *config.Config {
+	return &config.Config{
+		LLM: config.LLMConfig{
+			Model:   "gpt-4",
+			BaseURL: "https://api.openai.com/v1",
+			APIKey:  "sk-real",
+		},
+		SearchEngine: config.SearchEngineConfig{
+			TavilyAPIKey: "tv-real",
+		},
+		Research: config.ResearchConfig{
+			Topic:                    "AI research",
+			MaxResearcherIterations:  5,
+			MaxConcurrentResearchers: 3,
+			ResultsDirectory:         "/tmp/r",
+			ResultDirectory:          "/tmp/j",
+		},
+	}
+}
+
+// ─────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────
 
