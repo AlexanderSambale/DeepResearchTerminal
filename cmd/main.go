@@ -1,18 +1,24 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
 	"DeepResearchTerminal/config"
+	"DeepResearchTerminal/pipeline"
+	"DeepResearchTerminal/tools"
 )
 
 const (
 	version = "0.1.0"
+	// mockFixturePath is the recorded search response used by --mock runs.
+	mockFixturePath = "example_data/request.json"
 )
 
 func main() {
@@ -22,6 +28,25 @@ func main() {
 
 	fmt.Println(cfg.String())
 	fmt.Println("Configuration loaded and validated successfully!")
+
+	if err := runPipeline(cfg, v.GetBool("mock")); err != nil {
+		log.Fatalf("Pipeline failed: %v", err)
+	}
+}
+
+// runPipeline runs the research pipeline with a mock searcher in mock mode,
+// and the live Tavily client otherwise.
+func runPipeline(cfg *config.Config, mock bool) error {
+	outDir := filepath.Join(cfg.Research.ResultsDirectory, cfg.Research.ResultDirectory)
+
+	var s pipeline.Searcher
+	if mock {
+		s = pipeline.NewFakeSearcher(mockFixturePath)
+	} else {
+		s = tools.NewTavilyClient(cfg.SearchEngine.TavilyAPIKey)
+	}
+
+	return pipeline.Run(context.Background(), cfg, outDir, s)
 }
 
 // setupFlags registers command-line flags, parses them, and binds them to a
@@ -46,6 +71,7 @@ func setupFlags() *viper.Viper {
 	pflag.String("result-dir", "", "Result directory name (overrides config file)")
 
 	// General flags
+	pflag.Bool("mock", false, "Run with mocked API calls instead of the live search API")
 	pflag.BoolP("version", "v", false, "Show version information")
 	pflag.BoolP("help", "h", false, "Show help information")
 
@@ -80,7 +106,12 @@ func loadAndValidateConfig(v *viper.Viper) *config.Config {
 
 	overrideConfigFromFlags(v, cfg)
 
-	if err := cfg.Validate(); err != nil {
+	validate := cfg.Validate
+	if v.GetBool("mock") {
+		validate = cfg.ValidateMock
+	}
+
+	if err := validate(); err != nil {
 		log.Fatalf("Configuration validation failed: %v", err)
 	}
 	return cfg
@@ -139,6 +170,7 @@ func printHelp() {
 	fmt.Println("  --max-concurrent <number>     Maximum concurrent researchers (overrides config file)")
 	fmt.Println("  --results-dir <path>          Results directory path (overrides config file)")
 	fmt.Println("  --result-dir <name>           Result directory name (overrides config file)")
+	fmt.Println("  --mock                        Run with mocked API calls (example_data/request.json)")
 	fmt.Println("  -v, --version                 Show version information")
 	fmt.Println("  -h, --help                    Show this help message")
 	fmt.Println()
