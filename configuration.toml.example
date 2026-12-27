@@ -1,6 +1,6 @@
 [llm]
-MODEL = "glm-4.7"
-BASE_URL = "https://chat-ai.academiccloud.de/v1"
+MODEL = "swift-qwen4"
+BASE_URL = "https://ollama.thinkstation"
 API_KEY = "<your-llm-key-here>"
 
 [search_engine]
